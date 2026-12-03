@@ -115,6 +115,7 @@ class Browser(unittest.TestCase):
             page.get_by_role("button", name=re.compile(r"^Run preview(?: again)?$")).click()
         self.assertEqual(preview.value.status, 200, preview.value.text()[:500])
         page.locator("main section[aria-live]").wait_for()
+        return preview.value.json()
 
     def ask(self, page, question):
         box = page.locator("main form input")
@@ -137,13 +138,21 @@ class Browser(unittest.TestCase):
                 self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 1, (lang, name))
             self.assertFalse(errors)
 
-    def set_transfer_policies(self, ward_ratio):
-        from hospital_agents.auth import Principal
-        manager = Principal("manager", "operations_manager")
-        app = A.Handler.app
-        for unit, value in (("WARD", ward_ratio), ("ER", 4)):
-            app.set_policy({"unit": unit, "value": value}, manager)
-        app.set_policy({"unit":"ER", "approve":True}, manager)
+    def set_transfer_policies(self, page, ward_ratio):
+        # Use the same transaction and refresh boundary as a manager saving a policy.
+        token = page.evaluate("sessionStorage.getItem('hdt_token')")
+        headers = {"Authorization": f"Bearer {token}"}
+        url = f"http://127.0.0.1:{self.port}/api/policies"
+        for body in ({"unit": "WARD", "value": ward_ratio}, {"unit": "ER", "value": 4},
+                     {"unit": "ER", "approve": True}):
+            response = page.request.post(url, headers=headers, data=body)
+            self.assertEqual(response.status, 200, response.text())
+        response = page.request.get(url, headers=headers)
+        self.assertEqual(response.status, 200, response.text())
+        policies = response.json()
+        approved = {row["unit"]: row["value"] for row in policies["nurse_ratio"] if row["approved"]}
+        self.assertEqual((approved.get("WARD"), approved.get("ER")), (ward_ratio, 4))
+        return policies["fingerprint"]
 
     def tearDown(self):
         from hospital_agents.auth import Principal
@@ -152,9 +161,9 @@ class Browser(unittest.TestCase):
             app.rollback({"decision_id":app.applied[-1][0]}, Principal("manager", "operations_manager"))
 
     def test_b_transfer(self):
-        self.set_transfer_policies(8)
         page, _ = self.open(1366, "en")
-        self.scenario(page)
+        fingerprint = self.set_transfer_policies(page, 8)
+        self.assertEqual(self.scenario(page)["policy_fp"][:12], fingerprint)
         result = page.locator("main section[aria-live]").first
         for quantity, er, ward in ((0,34,826),(1,53,654),(2,90,509),(3,180,388)):
             result.get_by_role("button",name=str(quantity),exact=True).click()
@@ -264,17 +273,16 @@ class Browser(unittest.TestCase):
         self.assertFalse(result.is_visible())
 
     def test_c_infeasible(self):
-        self.set_transfer_policies(5)
         page, _ = self.open(1366, "en")
-        self.scenario(page)
-        self.assertIn("Remaining projected shortage · 9", page.locator("main section[aria-live]").inner_text())
+        fingerprint = self.set_transfer_policies(page, 5)
+        self.assertEqual(self.scenario(page)["policy_fp"][:12], fingerprint)
+        expect(page.locator("main section[aria-live]")).to_contain_text("Remaining projected shortage · 9")
         page.get_by_role("button", name="Create decision for approval").click()
         page.wait_for_url("**/#/decisions")
         self.visit(page, "assistant")
         self.assertIn("0 beds moved", self.ask(page, "Did that transfer cover the shortage?"))
 
     def test_d_chat_in_both_languages(self):
-        self.set_transfer_policies(5)
         for lang, questions in (
             ("en", [("What is the ER occupancy now?", "3 of 12"), ("How many beds are free?", "9 free beds"),
                     ("Can we move one bed from the ER to the ward?", "Transfer blocked"),
@@ -285,6 +293,7 @@ class Browser(unittest.TestCase):
                     ("أي قسم لديه أكبر عجز متوقع في الأسرة الأسبوع القادم؟", "العناية المركزة"),
                     ("ما اسم المريض في السرير 5؟", "لا أستطيع")])):
             page, _ = self.open(1366, lang)
+            self.set_transfer_policies(page, 5)
             self.visit(page, "assistant")
             for question, expected in questions:
                 self.assertIn(expected, self.ask(page, question))
