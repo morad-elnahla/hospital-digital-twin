@@ -69,7 +69,8 @@ def plan(agent: str, inputs: SharedInputs, settings: Settings, kind: str, *,
         findings.append(Finding(pool.key, pool.committed, demand, pool.total, deficit))
 
         # How much of the deficit may this proposal try to cover?
-        wanted, nurse_note = deficit, None
+        wanted = deficit
+        cap = None
         if kind == "beds":
             cap = _nurse_cap(inputs, unit)
             if cap is not None:
@@ -77,9 +78,6 @@ def plan(agent: str, inputs: SharedInputs, settings: Settings, kind: str, *,
                 allowed = max(0, max_beds - pool.total)
                 if allowed >= 1:
                     wanted = min(deficit, allowed)
-                    if wanted < deficit:
-                        nurse_note = Msg("reb.nurse_cap", unit=unit, nurses=nurses, ratio=ratio, max_beds=max_beds,
-                                         covered=wanted, wanted=deficit)
                 else:
                     # Nothing can pass: still propose the full move so arbitration rejects it with the exact numbers.
                     notes.append(Msg("reb.nurse_blocked", unit=unit, nurses=nurses, ratio=ratio, max_beds=max_beds, total=pool.total))
@@ -103,8 +101,9 @@ def plan(agent: str, inputs: SharedInputs, settings: Settings, kind: str, *,
         actions = [PoolAdjustment(pool.key, covered), *donations]
         rationale = [Msg("reb.need", pool=pool.key, demand=demand, target=target, required=required, total=pool.total),
                      Msg("reb.cover", deficit=deficit, covered=covered, unmet=unmet)]
-        if nurse_note is not None:
-            rationale.append(nurse_note)
+        if cap is not None and wanted < deficit:
+            rationale.append(Msg("reb.nurse_and_donor" if remaining else "reb.nurse_cap", headroom=wanted, unit=unit, nurses=nurses, ratio=ratio, max_beds=max_beds,
+                                 covered=covered, wanted=deficit))
         proposals.append(Proposal(
             id=make_id(agent, actions), agent=agent,
             title=Msg("title.rebalance", agent=agent, pool=pool.key, covered=covered),

@@ -103,18 +103,42 @@ def _rolling(values: dict[date, float], stop: date) -> dict:
         return {"window": {"from": None, "to": None}, "horizons": {}, "overall": {}, "beats_baseline": False}
     first = min(values)
     start = max(first + timedelta(days=MIN_TRAINING_DAYS), stop - timedelta(days=ORIGINS))
+    # Each rolling origin extends the same strictly historical design matrix.
+    rows = iter(sorted(values.items()))
+    next_row = next(rows, None)
+    width = len(_features(first, first))
+    gram = [[0.0] * width for _ in range(width)]
+    rhs = [0.0] * width
+    weekday_samples = [[] for _ in range(7)]
+    history_count = 0
     for offset in range(max(0, (stop - start).days)):
         origin = start + timedelta(days=offset)
-        history = sorted((day, value) for day, value in values.items() if day < origin)
-        if len(history) < MIN_TRAINING_DAYS:
+        while next_row and next_row[0] < origin:
+            day, value = next_row
+            x = _features(day, first)
+            for i, xi in enumerate(x):
+                rhs[i] += xi * value
+                for j, xj in enumerate(x):
+                    gram[i][j] += xi * xj
+            weekday_samples[day.weekday()].append(value)
+            history_count += 1
+            next_row = next(rows, None)
+        if history_count < MIN_TRAINING_DAYS:
             continue
-        fitted = _fit_trend_seasonal(history)
+        design = [row[:] for row in gram]
+        for i in range(1, width):
+            design[i][i] += 1e-6
+        try:
+            fitted = first, _solve(design, rhs)
+        except ArithmeticError:
+            fitted = None
         for horizon in HORIZONS:
             target = origin + timedelta(days=horizon)
             if target >= stop or target not in values:
                 continue
             actual = values[target]
-            baseline = _weekday_mean(history, target)
+            samples = weekday_samples[target.weekday()]
+            baseline = statistics.fmean(samples or [value for day, value in values.items() if day < origin])
             candidate = _predict_fitted(fitted, target)
             if baseline is not None:
                 by_horizon[horizon][BASELINE_NAME].append((baseline, actual))
@@ -185,9 +209,9 @@ def _targets(td) -> dict[str, dict]:
     return targets
 
 
-def build(td, as_of: datetime) -> dict[str, dict]:
+def build(td, as_of: datetime, horizon: int = 7) -> dict[str, dict]:
     targets = _targets(td)
-    cache_key = (as_of.date(), tuple((key, tuple(sorted(value["values"].items())))
+    cache_key = (as_of.date(), horizon, tuple((key, tuple(sorted(value["values"].items())))
                                      for key, value in sorted(targets.items())))
     cache = getattr(td, "_phase3_forecast_cache", None)
     if cache is None:
@@ -209,7 +233,7 @@ def build(td, as_of: datetime) -> dict[str, dict]:
                               "value": values.get(history_start + timedelta(days=i))}
                              for i in range(14)]
         points = []
-        for offset in range(1, 8):
+        for offset in range(1, horizon + 1):
             day = stop + timedelta(days=offset)
             model_value = _predict_fitted(fitted, day)
             baseline_value = _weekday_mean(history, day)

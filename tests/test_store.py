@@ -24,7 +24,7 @@ class Store(unittest.TestCase):
         s.applied.append(("d1", [PoolAdjustment("ICU:beds", 2)]))
         s.bump()
         s.save()
-        self.assertEqual([p.name for p in self.dir.iterdir()], ["state.json"])             # one file, no temp leftovers
+        self.assertEqual({p.name for p in self.dir.iterdir()}, {"state.json", "decision-lock.sqlite"})             # one file, no temp leftovers
         again = DecisionStore(self.dir)
         self.assertEqual((again.revision, again.applied), (1, [("d1", [PoolAdjustment("ICU:beds", 2)])]))
 
@@ -48,7 +48,7 @@ class Store(unittest.TestCase):
             with self.assertRaises(OSError):
                 s.save()
         self.assertEqual(set(DecisionStore(self.dir).records), {"d1"})
-        self.assertEqual([p.name for p in self.dir.iterdir()], ["state.json"])             # the temp file was cleaned up
+        self.assertEqual({p.name for p in self.dir.iterdir()}, {"state.json", "decision-lock.sqlite"})             # the temp file was cleaned up
 
     def test_legacy_two_file_state_is_migrated_once(self):
         (self.dir / "decisions.json").write_text(json.dumps({"d1": rec("d1", "APPLIED")}))
@@ -66,16 +66,24 @@ class Store(unittest.TestCase):
         self.assertEqual(len(s.repairs), 2)
         self.assertEqual(json.loads((self.dir / "state.json").read_text())["records"]["b"]["status"], "ROLLED_BACK")
 
-    def test_old_records_are_pruned_but_applied_ones_never(self):
+    def test_all_decision_history_survives_compaction_threshold(self):
         s = DecisionStore(self.dir)
         for i in range(520):
             s.records[f"d{i}"] = rec(f"d{i}", "REJECTED", i)
         s.records["d0"]["status"] = "APPLIED"
         s.applied.append(("d0", []))
         s.save()
-        self.assertLessEqual(len(s.records), 500)
+        self.assertEqual(len(DecisionStore(self.dir).records), 520)
         self.assertIn("d0", s.records)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+def test_preserves_501_pending_decisions(tmp_path):
+    store = DecisionStore(tmp_path)
+    for i in range(501):
+        store.records[str(i)] = {"seq": i, "status": "PENDING"}
+    store.save()
+    assert DecisionStore(tmp_path).records == store.records
+    assert len(store.records) == 501

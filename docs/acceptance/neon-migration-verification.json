@@ -1,0 +1,186 @@
+{
+  "data_tables": 42,
+  "records": 678187,
+  "foreign_keys": 33,
+  "invalid_foreign_keys": 0,
+  "indexes": 136,
+  "schema_bytes": 188596224,
+  "database_bytes": 197214208,
+  "decision_records": 4,
+  "sandbox_revision": 5,
+  "applied": 1,
+  "audit_events_at_import": 137,
+  "policy_files": 3,
+  "accounts": 4,
+  "stored_sessions_at_check": 11,
+  "tables": {
+    "calendar_days": {
+      "rows": 567,
+      "sha256": "cb3bfef945708a891fdf5692faeed6528b287439473400bda1f5723c06eb937a"
+    },
+    "calibration_params": {
+      "rows": 506,
+      "sha256": "fa0a48011c0b3e0a5bb0bb631d95821f1388451e63bf838a9801b8066f0d7d64"
+    },
+    "data_quality_report": {
+      "rows": 101,
+      "sha256": "aef5dc5256e46652e587873881efa07eb315958ad26f5c97de305a86ad5d423e"
+    },
+    "departments": {
+      "rows": 7,
+      "sha256": "1f9e6f764872c3a0592370fd7773eea02f7cdcad66d4e444b562d9601ed2ee65"
+    },
+    "forecast_evaluation": {
+      "rows": 72,
+      "sha256": "b2f87694f8a4c58780b4bc2e324dfabb3d4c42348addd6c1865ea3ab740e0463"
+    },
+    "forecast_evaluation_aggregated": {
+      "rows": 24,
+      "sha256": "c54bbbf08b00ca99507a1e2c60595352c8d87542b04262aa653c9f5396dac70f"
+    },
+    "forecast_runs": {
+      "rows": 825,
+      "sha256": "974491088c5417b7d44203a9670aca71e7e40050198376a1ab9e6fa5086dfe0f"
+    },
+    "future_booking_capacity_by_unit": {
+      "rows": 189,
+      "sha256": "d7cc86de8e1b715968877b7e0fba3ff43f1e3ff67f8fa7442f25166a92d75ad5"
+    },
+    "future_booking_capacity_daily": {
+      "rows": 21,
+      "sha256": "9fe19b4e0d073308adad82fa878c79a79f3002dc69202d8daeb91db2cb75f48b"
+    },
+    "hourly_forecast_evaluation": {
+      "rows": 15,
+      "sha256": "09923edcc3a6de36131e87557340715d158271b365d72d021b082f240b4474e1"
+    },
+    "hourly_forecast_results": {
+      "rows": 99360,
+      "sha256": "66117a51befc25b347313b4c0f1554781520816a8c3953b9fe9523c2d5dea007"
+    },
+    "latent_events": {
+      "rows": 28,
+      "sha256": "a3e73857e1c1ea3dde780c4c49fee3cdf6fb5e11e90ce712cebaa2c95c3fa0e2"
+    },
+    "nurse_coverage_by_unit_shift_weekday": {
+      "rows": 168,
+      "sha256": "0a6bee6c11c51351e8dc69d46bffbc1379474d1baae10095f1f7606f8447f268"
+    },
+    "patients": {
+      "rows": 45278,
+      "sha256": "8ad6c9dc5b53a8964b80d30de58afbd2bf095dafec3506c6a18dd1c912a31f5d"
+    },
+    "schema_mapping": {
+      "rows": 37,
+      "sha256": "2de9e08e628ea46b13239151a7debbd549606380a7ed5297b8024e094e7891fa"
+    },
+    "simulation_runs": {
+      "rows": 58,
+      "sha256": "78a63b9d35d8c1320f7fb66a9582a047b799d41ef27e92afba39f6498b45b78f"
+    },
+    "appointments": {
+      "rows": 24066,
+      "sha256": "2b80dbd6b8343f098b27d00d9ea97d6ad0c202263a94ed3682f7869c0d24363f"
+    },
+    "cost_rates": {
+      "rows": 6,
+      "sha256": "22e78b953152fdf9775a6c6d301623e4ec375edf0ee35474aa6dcdf2a859b536"
+    },
+    "daily_metrics": {
+      "rows": 3822,
+      "sha256": "c7b940a06cbd23d7a53143e4c380ee91807651d4bb4f2ef23b7e7b3c85a3a693"
+    },
+    "decisions": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "financial_daily": {
+      "rows": 3822,
+      "sha256": "6ed6e176614c8a1d926700f8313fe20652d24e3c3a665a36803a700c75fbce29"
+    },
+    "financial_risk_daily": {
+      "rows": 1092,
+      "sha256": "802fefc0488846b43f2a80ae5d584ef336644ef51177e8734278931aeb370a8b"
+    },
+    "forecast_results": {
+      "rows": 18912,
+      "sha256": "133e56eb4887293c2d61db5d7b7f9d67d03c043708821c00b172eb9f61566ca6"
+    },
+    "forecast_results_aggregated": {
+      "rows": 6480,
+      "sha256": "b7f339d8536e85a3e5af38cee8b08a7b2bf1b05763a2360df8a92bd9863c6825"
+    },
+    "hourly_metrics": {
+      "rows": 39315,
+      "sha256": "9bc99d6f4e9d8d08ae90bd8366b0929118f98c9d37682e3aada75cc1130c1ec7"
+    },
+    "nurse_coverage_shift_detail": {
+      "rows": 6804,
+      "sha256": "0b74b58f13ffa757b6fa00fd3a64351e501c6489499119bb9744ca20dfbc658e"
+    },
+    "operating_rooms": {
+      "rows": 6,
+      "sha256": "49204f7b77d4a4f8e871cbf7249fd54a0250f21b902f943c238ad990e224c738"
+    },
+    "policy_documents": {
+      "rows": 3,
+      "sha256": "55a5369fc8a59102e3a005b8c92515087ea0071f14348b5cd67516bdb9ba6b12"
+    },
+    "resources": {
+      "rows": 6,
+      "sha256": "b5c7955c52be04eea559b5ea00954f2d665487aa89e57f13de5f56be8e275fdb"
+    },
+    "rooms": {
+      "rows": 23,
+      "sha256": "213d7974a93f48ec2c31b19df0a1df5320dbd1733dce5637d58d0f1e9316da4a"
+    },
+    "simulation_events": {
+      "rows": 116,
+      "sha256": "536e6e7bf00aae6de5f8c2f889b3b307ad6aaba12754a9ec759cc64411239eed"
+    },
+    "staff": {
+      "rows": 170,
+      "sha256": "e0bff1acf8c3cffebe6345f208559b10affaae852c9867cf93edf79e32446c21"
+    },
+    "visits": {
+      "rows": 44035,
+      "sha256": "51f2f6e7aa1d6b83cd0d63ec35305af09e320228feb04acf2c2c8d58ebad7dd2"
+    },
+    "beds": {
+      "rows": 60,
+      "sha256": "5d34771b5c5addd6170f2b3cf12836cb7ecd8b9acced3aebc0722c2a03a44925"
+    },
+    "er_events": {
+      "rows": 158521,
+      "sha256": "cb84c46faf5d3c6915e20d87190b0cfe9058c17d373e1121b8328e2f8ba1483a"
+    },
+    "or_availability": {
+      "rows": 126,
+      "sha256": "a66dd493f28b8c547b1aec1a2756dd53cd16c14f394770b2d5f720e37d84e115"
+    },
+    "resource_bookings": {
+      "rows": 40489,
+      "sha256": "7cfd50612bf6e8821ed4b1f028bc20cbd649758e197693c1ce68825506ef0302"
+    },
+    "staff_assignments": {
+      "rows": 38381,
+      "sha256": "5be1f91db21d0033ba3aff945c2c9080b31e0749a96753af5b57960279506940"
+    },
+    "staff_shifts": {
+      "rows": 41432,
+      "sha256": "fabd0ed0003645252c22fbe012c4a609b08befe53e4ec40c51d22ee9890faabb"
+    },
+    "surgeries": {
+      "rows": 8953,
+      "sha256": "210f565b24b13ba6aa09a5d47002b6ec6a29c7990557c2fd61df9503e6f1ab19"
+    },
+    "bed_status_events": {
+      "rows": 47110,
+      "sha256": "a7e09a4b6133283f250a3fb63048810596ef683644d433aac0fec3ffc83fcd49"
+    },
+    "bed_stays": {
+      "rows": 47181,
+      "sha256": "31a7ecffe8e6d9c13b267c59aa61e0c9c788fcbdb43796ebf9a19365e0318490"
+    }
+  }
+}

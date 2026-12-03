@@ -13,12 +13,13 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
 from .contracts import Action, action_from_dict, to_jsonable
 
-MAX_RECORDS = 500
 FORMAT = 1
 
 
@@ -42,6 +43,10 @@ def _read(path: Path, default):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
 
+class StoreConflict(RuntimeError):
+    pass
+
+
 class DecisionStore:
     """records: decision id -> JSON dict. applied: the sandbox, oldest first. revision: sandbox change counter."""
 
@@ -61,6 +66,7 @@ class DecisionStore:
 
     # ── loading ──
     def _load(self, d: dict) -> None:
+        self.generation = int(d.get("generation", 0))
         self.records = d.get("records", {})
         self.applied = [(i["decision_id"], [action_from_dict(a) for a in i["actions"]]) for i in d.get("applied", [])]
         self.revision = int(d.get("revision", len(self.applied)))
@@ -98,13 +104,15 @@ class DecisionStore:
         return self.revision
 
     def save(self) -> None:
-        if len(self.records) > MAX_RECORDS:                 # keep applied history, drop the oldest others
-            keep = {d for d, _ in self.applied}
-            for did in sorted(self.records, key=lambda d: self.records[d].get("seq", 0)):
-                if len(self.records) <= MAX_RECORDS:
-                    break
-                if did not in keep:
-                    del self.records[did]
-        atomic_write(self.file, json.dumps({
-            "format": FORMAT, "revision": self.revision, "seq": self.seq, "records": self.records,
-            "applied": [{"decision_id": d, "actions": to_jsonable(a)} for d, a in self.applied]}, ensure_ascii=False))
+        # Serialize compare-and-replace across processes, including two stores in one process.
+        with closing(sqlite3.connect(self.folder / "decision-lock.sqlite", timeout=10)) as lock:
+            lock.execute("BEGIN IMMEDIATE")
+            current = _read(self.file, {})
+            if current.get("generation", 0) != self.generation:
+                self._load(current)
+                raise StoreConflict("Decision state changed. Refresh and retry.")
+            next_generation = self.generation + 1
+            atomic_write(self.file, json.dumps({
+                "format": FORMAT, "generation": next_generation, "revision": self.revision, "seq": self.seq, "records": self.records,
+                "applied": [{"decision_id": d, "actions": to_jsonable(a)} for d, a in self.applied]}, ensure_ascii=False))
+            self.generation = next_generation

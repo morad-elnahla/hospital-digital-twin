@@ -170,7 +170,7 @@ py -3.13 app.py
 | http://127.0.0.1:8000/docs | Interactive API docs |
 
 > [!NOTE]
-> First-run credentials are printed **once** to the server terminal.
+> Set the manager password in the local .env before starting the server.
 
 ### 2 · Rebuild the dashboard (optional)
 
@@ -204,12 +204,14 @@ python3.13 app.py
 
 ## ⚙️ Configuration
 
+The Phase 2 configuration uses one Render Free web instance and pooled Neon PostgreSQL. No persistent Render disk is required. The checked-in SQLite backend remains available to offline installations. PostgreSQL holds the migrated manager hashes, sessions, policies, decision records, approval evidence, audit history, forecasts and simulation runs. See [Neon operations and rollback](docs/operations/neon-phase2.md) and the [migration verification](docs/acceptance/neon-migration-verification.json).
+
 Local accounts are bootstrapped on first run. Configure them in an ignored `.env` file:
 
 | Variable | Purpose |
 |---|---|
 | `HDT_*_PASSWORD` | Password per local role account |
-| Clinician credential | Auto-generated, or set explicitly |
+| Auxiliary role credentials | Created only when explicitly configured during first provisioning |
 
 > [!CAUTION]
 > Never commit `.env`.
@@ -217,6 +219,8 @@ Local accounts are bootstrapped on first run. Configure them in an ignored `.env
 ---
 
 ## 🧪 Testing
+
+For this release use [START_HERE.md](START_HERE.md) and the [current engineering audit](docs/acceptance/FINAL_ENGINEERING_AUDIT.md). Older test counts below are historical.
 
 ```powershell
 # Backend — each tests/*.py runs in its own process (repo root)
@@ -312,3 +316,13 @@ English + العربية · Synthetic data only
 <img src="https://capsule-render.vercel.app/api?type=waving&height=120&section=footer&color=0:1E3A8A,50:0EA5E9,100:0F766E" width="100%">
 
 </div>
+
+## Operational bed-flow model
+
+Scenario previews use a paired discrete-event replay of ER beds and standard ward beds. Each run draws historical days from the previous eight weeks, matched by weekday. Both arms use the same seed, arrivals and sampled service times for a capacity transfer. Beds stay unavailable during cleaning. Existing patients finish sampled residual stays conditional on time already spent in bed. The model counts departures, occupancy, peak additional bed queues and time to a bed. Waits extending beyond the horizon are censored at the horizon.
+
+The ward arm uses admission requests with a recorded ward destination. Where the request timestamp is unavailable, the recorded standard-bed start is the earliest supported demand observation. Isolation beds remain a separate pool. ER and ward cohorts are replayed independently. Adding standard ward capacity assumes suitable space, equipment and staffing through the horizon. The transfer gate checks the actual simulation policy, occupancy, forecast reserve and staff roster at the selected hour. No individual patient or physical bed changes rooms.
+
+Inspect the three earlier holdouts in the result details for each available cohort. They cover a weekday, a weekend and a high-volume day. Only prior completed stays train each simulation. The displayed range spans the 10th to 90th percentiles across paired runs. It measures sampling variation. Historical accuracy and transfer-effect uncertainty are different quantities; these synthetic data do not validate a causal effect of transferring beds. Clinician waiting times, individual triage decisions, future staffing responses and realized revenue remain unavailable.
+
+On the local loopback demo, the server reads the Groq key from the local environment file for each request to the official endpoint. Render uses its environment secret. The system page distinguishes a configured key from successful inference. A chat demand preview leaves the decision queue and Sandbox untouched.

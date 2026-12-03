@@ -1,0 +1,71 @@
+{
+  "offline_backend_and_chromium": {
+    "tests": 272,
+    "failures": 0,
+    "errors": 0,
+    "skips": 1
+  },
+  "postgres_chromium": {
+    "tests": 10,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "frontend": {
+    "passed": 46,
+    "failed": 0,
+    "lint_warnings": 15,
+    "typecheck": "passed",
+    "production_build": "passed",
+    "package": "passed"
+  },
+  "postgres_workflow": {
+    "version_mismatch_rejected": true,
+    "result": "passed",
+    "concurrent_status": [
+      409,
+      200
+    ],
+    "restart": true,
+    "reconnect": true,
+    "undo": true,
+    "review_quantities": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "production_process_restart": {
+    "different_processes": true,
+    "session_survived": true,
+    "sandbox_equal": true,
+    "decision_history_equal": true,
+    "decision_count": 4
+  },
+  "production_http": {
+    "routes": {
+      "/readyz": 200,
+      "/api/overview": 200,
+      "/api/twin": 200,
+      "/api/capacity": 200,
+      "/api/staff": 200,
+      "/api/or": 200,
+      "/api/forecasts": 200,
+      "/api/alerts": 200,
+      "/api/policies": 200,
+      "/api/decisions": 200,
+      "/api/audit": 200,
+      "/api/sandbox": 200,
+      "/api/me": 200
+    },
+    "production_preview_status": "ESCALATE",
+    "assistant": {
+      "mode": "local",
+      "evidence_count": 3
+    },
+    "restart": true,
+    "decisions": 4,
+    "production_mutation_tests": false
+  }
+}

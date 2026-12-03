@@ -35,8 +35,8 @@ class Arbitrator:
 
     def rank_key(self, p: Proposal):
         i = p.impact
-        tiers = (i.continuity_gain, i.waiting_minutes_saved,
-                 i.cost_saved_egp + i.revenue_protected_egp) if i else (0.0, 0.0, 0.0)
+        tiers = ((i.continuity_gain or 0), i.waiting_minutes_saved,
+                 (i.cost_saved_egp or 0) + (i.revenue_protected_egp or 0)) if i and not i.flow else (0.0, 0.0, 0.0)
         bucketed = tuple(-(round(v / t) if t > 0 else v) for v, t in zip(tiers, self.settings.score_tolerance))
         rank = self.settings.agent_rank
         agent = rank.index(p.agent) if p.agent in rank else len(rank)

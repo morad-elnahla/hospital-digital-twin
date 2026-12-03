@@ -1,6 +1,7 @@
 ---
 id: nurse-ratio-icu
 source: PLACEHOLDER test policy - replace with the hospital's approved nursing-ratio document
+approved: true
 key: nurse.max_patients_per_nurse
 unit: ICU
 value: 2

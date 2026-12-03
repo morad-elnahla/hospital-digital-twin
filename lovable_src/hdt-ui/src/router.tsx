@@ -12,7 +12,9 @@ export const getRouter = () => {
   const router = createRouter({
     routeTree,
     // Packaged build served by app.py uses hash URLs so refreshing any page keeps working.
-    ...(import.meta.env.VITE_HASH_ROUTER === "1" && typeof window !== "undefined" ? { history: createHashHistory(), basepath: "/" } : {}),
+    ...(import.meta.env.VITE_HASH_ROUTER === "1" && typeof window !== "undefined"
+      ? { history: createHashHistory(), basepath: "/" }
+      : {}),
     context: { queryClient },
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,

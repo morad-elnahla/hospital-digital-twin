@@ -1,6 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { DemandMultiplierControl, clampDemandMultiplier, stepDemandMultiplier } from "@/components/hdt/demand-multiplier-control";
+import {
+  DemandMultiplierControl,
+  clampDemandMultiplier,
+  stepDemandMultiplier,
+} from "@/components/hdt/demand-multiplier-control";
 
 describe("demand multiplier control", () => {
   it("accepts exact values in the API range and rejects out-of-range input", () => {
@@ -19,7 +23,15 @@ describe("demand multiplier control", () => {
 
   it("keeps exact input, slider, stepper and shifted keyboard changes synchronized", () => {
     const onChange = vi.fn();
-    render(<DemandMultiplierControl value={1.3} onChange={onChange} label="Demand multiplier" lang="en" t={(k) => k} />);
+    render(
+      <DemandMultiplierControl
+        value={1.3}
+        onChange={onChange}
+        label="Demand multiplier"
+        lang="en"
+        t={(k) => k}
+      />,
+    );
     const field = screen.getByRole("spinbutton", { name: "Demand multiplier" });
     fireEvent.change(field, { target: { value: "11.9" } });
     fireEvent.blur(field);
@@ -31,9 +43,20 @@ describe("demand multiplier control", () => {
   });
 
   it("keeps the control RTL while the exact number stays left-to-right in Arabic", () => {
-    render(<DemandMultiplierControl value={1.3} onChange={() => {}} label="مضاعف الطلب" lang="ar" t={(k) => k} />);
+    render(
+      <DemandMultiplierControl
+        value={1.3}
+        onChange={() => {}}
+        label="مضاعف الطلب"
+        lang="ar"
+        t={(k) => k}
+      />,
+    );
     expect(screen.getByRole("slider", { name: "مضاعف الطلب" })).toHaveAttribute("dir", "ltr");
     expect(screen.getByRole("spinbutton", { name: "مضاعف الطلب" })).toHaveAttribute("dir", "ltr");
-    expect(screen.getByRole("spinbutton", { name: "مضاعف الطلب" }).parentElement).toHaveAttribute("dir", "rtl");
+    expect(screen.getByRole("spinbutton", { name: "مضاعف الطلب" }).parentElement).toHaveAttribute(
+      "dir",
+      "rtl",
+    );
   });
 });

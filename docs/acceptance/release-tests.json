@@ -1,0 +1,1368 @@
+{
+  "backend": [
+    {
+      "test": "tests.test_agent_fixes.OperatingRoomCalendar.test_arbitration_independently_refuses_a_slot_beyond_the_calendar",
+      "seconds": 1.797,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.OperatingRoomCalendar.test_calendar_stops_where_the_data_stops",
+      "seconds": 1.716,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.OperatingRoomCalendar.test_no_move_into_days_without_schedule_data",
+      "seconds": 96.525,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.OperatingRoomCalendar.test_or_agent_abstains_when_icu_model_does_not_beat_the_baseline",
+      "seconds": 1.638,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.OperatingRoomCalendar.test_two_moves_into_one_day_never_exceed_its_free_minutes",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.ImpactAccounting.test_explanation_never_presents_the_assumption_as_a_result",
+      "seconds": 4.728,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.ImpactAccounting.test_postponements_are_not_subtracted_from_the_confirmed_deficit",
+      "seconds": 3.379,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.ImpactAccounting.test_the_card_labels_the_assumption_and_the_unsimulated_impact",
+      "seconds": 2.996,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.ImpactAccounting.test_what_if_preview_reports_relief_apart_from_the_shortfall",
+      "seconds": 12.437,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.NurseRatioAndBedSizing.test_a_donor_that_improves_is_not_blamed_for_an_existing_breach",
+      "seconds": 0.002,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.NurseRatioAndBedSizing.test_bed_agent_proposes_the_largest_move_the_nurses_can_staff",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.NurseRatioAndBedSizing.test_losing_nurses_is_still_rejected",
+      "seconds": 0.002,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.NurseRatioAndBedSizing.test_missing_policy_still_fails_closed",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.NurseRatioAndBedSizing.test_the_recipient_that_gets_worse_is_rejected_with_the_numbers",
+      "seconds": 0.002,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.NurseRatioAndBedSizing.test_when_nurses_allow_nothing_the_full_move_is_rejected_with_the_reason",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.EmptyDecisions.test_a_decision_with_a_real_action_is_still_pending",
+      "seconds": 7.302,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.EmptyDecisions.test_arabic_recommendations_use_the_r4_calendar_and_retain_arabic_text",
+      "seconds": 6.254,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.EmptyDecisions.test_everything_rejected_with_shortfall_is_escalated_not_left_pending",
+      "seconds": 6.166,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.EmptyDecisions.test_no_pressure_means_no_pending_decision",
+      "seconds": 7.71,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.ReadableReasons.test_arabic_view_has_no_english_reason_sentences",
+      "seconds": 5.818,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.ReadableReasons.test_both_languages_carry_the_same_numbers",
+      "seconds": 5.993,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.ReadableReasons.test_catalog_is_complete_and_both_languages_use_the_same_placeholders",
+      "seconds": 4.827,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.ReadableReasons.test_message_is_still_a_plain_string_with_a_stable_code",
+      "seconds": 4.923,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agent_fixes.ReadableReasons.test_what_if_labels_are_localised_but_keep_a_stable_key",
+      "seconds": 6.78,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Pipeline.test_audit_trail_records_every_stage",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Pipeline.test_bed_and_nurse_bundle_accepted_jointly",
+      "seconds": 0.006,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Pipeline.test_beds_dropped_when_supporting_nurses_unavailable",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Pipeline.test_deterministic",
+      "seconds": 0.01,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Pipeline.test_er_fails_closed_without_nurse_pool",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Pipeline.test_failing_agent_degrades_instead_of_aborting",
+      "seconds": 0.003,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Pipeline.test_missing_ratio_policy_blocks_every_capacity_change",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Pipeline.test_no_data_no_proposals_and_clear_unverified_flags",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Pipeline.test_only_non_urgent_bookings_move",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Pipeline.test_rollback_is_exact_inverse",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Pipeline.test_simulator_adds_confidence_and_impact",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Arbitration.test_pool_cannot_drop_below_committed",
+      "seconds": 0.002,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Arbitration.test_priority_order_continuity_beats_money",
+      "seconds": 0.002,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Arbitration.test_proposal_without_actions_rejected",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Arbitration.test_slot_conflict_goes_to_higher_impact",
+      "seconds": 0.002,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Arbitration.test_urgent_booking_is_never_moved",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Agents.test_finance_abstains_without_threshold_and_alerts_above_it",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Agents.test_or_agent_abstains_without_forecast",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Agents.test_target_utilization_raises_requirement",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Explanations.test_arabic_template",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Explanations.test_grounded_llm_output_is_used",
+      "seconds": 0.007,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Explanations.test_grounding_check",
+      "seconds": 0.002,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Explanations.test_llm_output_with_invented_number_falls_back",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.Explanations.test_plain_text_llm_output_is_not_accepted",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.AgentAvailability.test_evaluated_with_nothing_to_do_stays_no_proposal",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.AgentAvailability.test_missing_demand_baseline_is_unavailable_not_no_proposal",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.AgentAvailability.test_proposals_and_errors_keep_their_status",
+      "seconds": 0.006,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents.AgentAvailability.test_status_and_reasons_reach_the_api_view_in_both_languages",
+      "seconds": 0.008,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents_page.AgentsPageIsReachable.test_route_is_registered_in_the_route_tree",
+      "seconds": 0.817,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents_page.AgentsPageIsReachable.test_sidebar_has_the_agents_entry",
+      "seconds": 0.014,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents_page.AgentsPageIsReachable.test_the_lazy_chunk_exists_is_imported_and_is_preloadable",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_agents_page.AgentsPageIsReachable.test_the_page_runs_the_agents_through_the_decision_endpoint",
+      "seconds": 0.018,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_a_decision_without_actions_can_never_be_applied",
+      "seconds": 2.376,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_alerts_report_the_missing_policy_then_clear_it",
+      "seconds": 4.95,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_assistant_endpoints_need_sign_in_and_keep_a_conversation",
+      "seconds": 3.356,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_clinician_can_preview_and_save_drafts_but_cannot_approve",
+      "seconds": 0.724,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_connection_test_reports_a_missing_key_and_is_not_open_to_viewers",
+      "seconds": 3.1,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_dashboard_and_static_assets",
+      "seconds": 0.554,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_er_nurse_ratio_requires_manager_entry_then_explicit_approval",
+      "seconds": 0.61,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_escalation_decisions_remain_closed_after_policy_changes",
+      "seconds": 1.438,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_escalation_decisions_survive_a_restart_and_cannot_be_applied",
+      "seconds": 1.186,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_every_run_gets_its_own_id_and_identical_pending_runs_are_superseded",
+      "seconds": 0.714,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_everything_but_login_needs_a_session",
+      "seconds": 0.526,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_full_decision_lifecycle",
+      "seconds": 0.765,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_icu_run_filters_clinic_suggestions_at_every_multiplier",
+      "seconds": 0.693,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_invalid_scenario_intervention_returns_clear_400",
+      "seconds": 0.608,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_logout_ends_the_session",
+      "seconds": 0.562,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_no_action_decisions_never_enter_the_sandbox_revision_queue",
+      "seconds": 0.834,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_pages",
+      "seconds": 4.246,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_policy_roundtrip_and_removal",
+      "seconds": 0.704,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_refreshing_the_dashboard_never_calls_the_llm",
+      "seconds": 4.59,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_reject_records_reason_and_blocks_apply",
+      "seconds": 0.76,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_role_in_the_request_body_is_ignored",
+      "seconds": 0.708,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_scenario_run_without_relevant_actions_closes_as_no_action",
+      "seconds": 0.706,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_simulation_preview_is_computed_without_creating_a_decision",
+      "seconds": 0.737,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_the_api_key_never_appears_in_any_response_or_log",
+      "seconds": 12.657,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_validation_errors",
+      "seconds": 0.758,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_viewer_sees_unavailable_agents_apart_from_no_proposal",
+      "seconds": 0.747,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_app.Api.test_wrong_password_and_lockout",
+      "seconds": 0.686,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_arabic_questions_get_arabic_answers",
+      "seconds": 25.66,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_detailed_validator_identifies_each_failed_claim_and_reason",
+      "seconds": 0.003,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_each_topic_is_answered_from_data",
+      "seconds": 0.412,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_empty_message_is_rejected_and_conversations_are_per_user",
+      "seconds": 0.024,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_follow_up_keeps_the_topic_and_the_unit",
+      "seconds": 0.169,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_glossary_explains_a_metric_without_inventing_numbers",
+      "seconds": 0.003,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_it_refuses_actions_and_clinical_advice",
+      "seconds": 0.003,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_malformed_reply_can_recover_with_grounded_json",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_no_llm_call_for_refusals_glossary_or_unknown_questions",
+      "seconds": 3.009,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_numbers_match_the_backend_not_the_text_of_the_question",
+      "seconds": 0.033,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_operational_summary_survives_auth_and_empty_output",
+      "seconds": 0.008,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_provider_errors_fall_back_and_name_the_category",
+      "seconds": 0.025,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_supported_llm_answer_is_used_and_receives_history_and_evidence_only",
+      "seconds": 0.046,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_unknown_questions_say_so_and_suggest_what_can_be_asked",
+      "seconds": 0.002,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_unsupported_llm_answers_fall_back_to_the_local_answer",
+      "seconds": 0.105,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_assistant.AssistantTests.test_works_without_a_key_and_says_where_every_number_comes_from",
+      "seconds": 0.033,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_auth.AuthUnit.test_fifth_wrong_password_locks_the_account",
+      "seconds": 0.035,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_auth.AuthUnit.test_first_run_creates_accounts_for_all_roles",
+      "seconds": 0.027,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_auth.AuthUnit.test_input_validation",
+      "seconds": 0.016,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_auth.AuthUnit.test_passwords_are_stored_hashed_and_the_file_is_private",
+      "seconds": 0.024,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_auth.AuthUnit.test_permissions",
+      "seconds": 0.018,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_auth.AuthUnit.test_sessions_expire",
+      "seconds": 0.025,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_auth.AuthUnit.test_sqlite_session_survives_auth_restart_and_logout_revokes_it",
+      "seconds": 0.117,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_auth.AuthUnit.test_unknown_user_costs_the_same_and_fails_the_same",
+      "seconds": 0.016,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_clinic_demo_decision.test_clinic_scheduling_demo_decision_approves_and_rolls_back_verified_moves",
+      "seconds": 5.503,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_contract_keys.UiResponseContract.test_all_ui_endpoints_return_documented_keys",
+      "seconds": 9.753,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_corpus.Loading.test_bad_corpora_fail_loudly",
+      "seconds": 0.006,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_corpus.Loading.test_citation_carries_source_page_and_country",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_corpus.Loading.test_filters_and_stats",
+      "seconds": 0.003,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_corpus.Wiring.test_composite_uses_structured_numbers_and_corpus_text",
+      "seconds": 0.01,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_corpus.Wiring.test_corpus_alone_gives_citations_but_never_numeric_constraints",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_corpus.RealCorpus.test_escalation_query_hits_patient_flow_policy",
+      "seconds": 0.218,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_corpus.RealCorpus.test_loads_and_reports",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_corpus.RealCorpus.test_staffing_query_hits_gahar",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Snapshot.test_bed_pools_match_the_bed_table",
+      "seconds": 0.016,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Snapshot.test_calendar_end_tracks_latest_planned_date",
+      "seconds": 0.662,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Snapshot.test_empty_bed_stay_end_time_remains_occupied",
+      "seconds": 0.285,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Snapshot.test_forecast_ignores_unverified_pack_predictions",
+      "seconds": 1.237,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Snapshot.test_nanosecond_fraction_is_truncated_to_microseconds",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Snapshot.test_no_future_leakage_in_forecast",
+      "seconds": 2.411,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Snapshot.test_occupied_beds_match_daily_metrics_convention",
+      "seconds": 0.013,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Snapshot.test_overview_tiles_come_from_the_csvs",
+      "seconds": 0.679,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Snapshot.test_slot_load_equals_booked_minutes",
+      "seconds": 0.226,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Agents.test_apply_then_rollback_restores_the_snapshot",
+      "seconds": 0.23,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Agents.test_baseline_needs_no_action",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Agents.test_pack_policies_are_searchable_text_only",
+      "seconds": 0.013,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Agents.test_stress_with_policy_accepts_the_bed_move_and_reports_what_is_unmet",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Agents.test_stress_without_policy_is_rejected_as_unverifiable",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Agents.test_surgery_move_is_unverifiable_without_a_provider_or_team_id",
+      "seconds": 0.63,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_data_pack.Pack.test_dataset_tables_present_and_consistent",
+      "seconds": 1.803,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_engineering_hardening.test_replay_clock[2026-10-17T08:59-2026-10-17T08:00]",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_engineering_hardening.test_replay_clock[2026-10-17T08:00:00+02:00-2026-10-17T08:00]",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_engineering_hardening.test_replay_clock[2026-10-17T06:00:00Z-2026-10-17T08:00]",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_engineering_hardening.test_replay_clock[2026-10-16T23:15Z-2026-10-17T01:00]",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_engineering_hardening.test_replay_clock[2026-10-32-None]",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_engineering_hardening.test_replay_clock[2026-10-20T23:59Z-None]",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_engineering_hardening.test_replay_clock[-None]",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_engineering_hardening.test_manager_rotation_and_restart",
+      "seconds": 0.585,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_engineering_hardening.test_context_lifetime",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_engineering_hardening.test_verified_upgrade_and_restore",
+      "seconds": 23.67,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_engineering_hardening.test_preview_retention_pins_and_pagination",
+      "seconds": 4.546,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_engineering_hardening.test_incompatible_volume_serves_only_liveness",
+      "seconds": 0.047,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_final_scenario_fixes.test_er_arrival_surge_reports_unavailable_bed_relation_and_bed_addition_is_assumption_only",
+      "seconds": 4.747,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_final_scenario_fixes.test_baseline_ratio_warning_reports_observed_value_and_unapproved_ratio_in_arabic",
+      "seconds": 4.081,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_frontend.Dashboard.test_current_react_frontend_assets_are_served",
+      "seconds": 14.7,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_frontend.Dashboard.test_every_page_renders_in_both_languages_and_the_main_flows_work",
+      "seconds": 0.001,
+      "result": "skipped"
+    },
+    {
+      "test": "tests.test_frontend.Dashboard.test_every_ui_text_key_exists_in_both_languages",
+      "seconds": 0.045,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_frontend.Dashboard.test_scripts_are_syntactically_valid",
+      "seconds": 0.377,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_insights.Insights.test_cards_report_change_against_the_previous_week",
+      "seconds": 0.691,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_insights.Insights.test_er_arrival_history_equals_visit_counts",
+      "seconds": 0.019,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_insights.Insights.test_forecast_has_no_future_leakage_and_reports_actuals_after_the_moment",
+      "seconds": 0.321,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_insights.Insights.test_hourly_arrivals_sum_to_the_daily_mean",
+      "seconds": 0.019,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_insights.Insights.test_nurse_coverage_gap_is_detected_with_synthetic_roster",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_insights.Insights.test_or_status_counts_match_the_surgeries_table",
+      "seconds": 0.252,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_insights.Insights.test_overview_cards_are_computed_from_the_data",
+      "seconds": 0.366,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_insights.Insights.test_quality_checks_are_recomputed_not_copied",
+      "seconds": 1.654,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_insights.Insights.test_quality_detects_a_planted_defect",
+      "seconds": 2.315,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_insights.Insights.test_rolling_backtest_compares_methods_without_peeking",
+      "seconds": 0.024,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_insights.Insights.test_twin_map_matches_the_bed_tables",
+      "seconds": 0.115,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_insights.Insights.test_workload_buckets_cover_every_active_clinical_staff_member",
+      "seconds": 0.054,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Groq.test_auth_and_model_errors_are_not_retried",
+      "seconds": 0.016,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Groq.test_connection_test_reports_success_and_each_failure_reason",
+      "seconds": 6.618,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Groq.test_env_file_is_loaded_without_overriding_real_variables",
+      "seconds": 0.509,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Groq.test_identical_requests_are_cached_and_the_minute_budget_is_enforced",
+      "seconds": 0.507,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Groq.test_oversized_prompts_are_truncated",
+      "seconds": 0.54,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Groq.test_provider_outage_and_garbage_fall_back_to_the_template",
+      "seconds": 0.52,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Groq.test_rate_limit_is_retried_honouring_retry_after_then_succeeds",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Groq.test_request_uses_the_configured_model_and_bearer_key",
+      "seconds": 0.003,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Groq.test_retries_are_bounded_and_the_failure_is_a_safe_category",
+      "seconds": 0.005,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Groq.test_shipped_env_files_contain_no_key",
+      "seconds": 0.502,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Groq.test_structured_answer_is_used_and_always_ends_with_the_approval_sentence",
+      "seconds": 0.511,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Groq.test_unreachable_provider_and_timeouts_are_reported",
+      "seconds": 6.614,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Groq.test_without_a_key_nothing_is_configured_and_the_template_is_used",
+      "seconds": 0.512,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Grounding.test_a_number_must_come_from_the_evidence_it_cites_not_from_any_evidence",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Grounding.test_arabic_evidence_supports_arabic_paraphrase",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Grounding.test_fabricated_claims_without_numbers_are_rejected",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Grounding.test_parse_structured_accepts_fenced_json_only",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Grounding.test_supported_paraphrases_pass",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_llm.Grounding.test_validation_requires_valid_cited_supported_sentences",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_no_action_display.test_approval_sentence_present_when_decision_needs_approval",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_no_action_display.test_approval_sentence_absent_for_auto_closed_no_action",
+      "seconds": 0.0,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_no_action_display.test_approval_sentence_absent_when_flag_missing",
+      "seconds": 0.0,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.ZeroNurseGate.test_a_bed_increase_alone_with_no_nurses_is_rejected",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.ZeroNurseGate.test_a_donor_that_strictly_improves_is_still_not_blamed",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.ZeroNurseGate.test_growth_that_improves_the_ratio_but_still_exceeds_it_is_rejected",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.ZeroNurseGate.test_missing_data_fails_closed",
+      "seconds": 0.002,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.ZeroNurseGate.test_removing_nurses_is_rejected_even_when_none_are_left",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.ZeroNurseGate.test_reported_case_zero_nurses_everywhere_is_rejected",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.ZeroNurseGate.test_unit_with_beds_and_no_nurses_is_never_compliant_even_with_a_huge_ratio",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.ZeroNurseGate.test_verified_capacity_still_passes",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.ZeroNurseGate.test_zero_nurses_in_the_recipient_only_is_rejected",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.ReportedScenarioEndToEnd.test_approval_rechecks_the_gate_for_stored_decisions",
+      "seconds": 4.079,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.ReportedScenarioEndToEnd.test_icu_x12_on_19_oct_0800_moves_no_beds",
+      "seconds": 4.463,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.PluralAgreement.test_executive_summary_wording",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.PluralAgreement.test_gate_messages_agree_with_the_numbers",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.PluralAgreement.test_helpers",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.PluralAgreement.test_no_english_template_pairs_one_with_a_plural_noun",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.PluralAgreement.test_no_placeholder_plurals_left_in_the_backend_sources",
+      "seconds": 0.029,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_nurse_gate_and_plurals.PluralAgreement.test_other_dynamic_messages",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_operational_flow.test_staffing_compares_previous_matching_weekdays",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_operational_flow.test_stale_independent_store_cannot_overwrite",
+      "seconds": 0.01,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_operational_flow.test_engine_paired_paths_holdouts_and_cutoff",
+      "seconds": 0.797,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_operational_flow.test_arabic_preview_is_isolated_and_stale_preview_is_refused",
+      "seconds": 5.319,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase2_replay.ReplayAsOf.test_clinic_capacity_drops_when_no_doctor_is_rostered_on_slot",
+      "seconds": 1.502,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase2_replay.ReplayAsOf.test_icu_need_uses_planned_surgery_fields_only",
+      "seconds": 0.306,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase2_replay.ReplayAsOf.test_or_move_without_identified_team_is_unverifiable_and_rejected",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase2_replay.ReplayAsOf.test_post_as_of_actuals_and_metrics_do_not_change_the_decision",
+      "seconds": 2.407,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase2_replay.ReplayAsOf.test_specialty_mismatch_is_rejected",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase3_forecast.ForecastPhase3.test_agents_receive_only_backtested_demand_and_explain_abstention",
+      "seconds": 1.894,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase3_forecast.ForecastPhase3.test_evaluation_rows_include_baseline_model_and_horizon_scores",
+      "seconds": 0.397,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase3_forecast.ForecastPhase3.test_forecast_changes_across_as_of_dates",
+      "seconds": 0.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase3_forecast.ForecastPhase3.test_models_are_selected_only_when_rolling_mae_and_wape_both_beat_naive",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase4_bed_scenario.test_bed_increase_is_assumption_without_ceiling_or_staffing_authorization",
+      "seconds": 4.472,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase4_combined_scenario.test_agents_reserve_donor_beds_from_the_modified_snapshot",
+      "seconds": 4.227,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase4_combined_scenario.test_combined_staff_cut_demand_surge_and_move_rejects_violations_and_is_monotone",
+      "seconds": 4.243,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase4_combined_scenario.test_contract_rejects_invalid_ids_ranges_and_time_shapes",
+      "seconds": 3.763,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase4_combined_scenario.test_run_persists_versioned_input_and_replays_with_same_seed",
+      "seconds": 4.012,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase4_or_scenario.test_or_move_fails_closed_without_verifiable_team",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase4_or_scenario.test_or_move_accepted_when_open_compatible_and_free",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase4_staff_scenario.test_remove_two_rostered_icu_doctors_changes_coverage_without_wait_claim",
+      "seconds": 4.038,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase5_rag_eval.test_multilingual_query_expansion_retrieves_expected_sources_for_both_languages",
+      "seconds": 0.314,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase5_roles_policy.Phase5RolesAndPolicy.test_clinician_can_save_own_scenario_draft_but_cannot_approve",
+      "seconds": 3.023,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase5_roles_policy.Phase5RolesAndPolicy.test_er_ratio_template_is_empty_and_unapproved_then_manager_can_enter_and_approve",
+      "seconds": 3.163,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase5b_simulation_relevance.test_icu_x12_marks_unrelated_appointments_and_reports_unresolved_residual",
+      "seconds": 4.137,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase5b_simulation_relevance.test_icu_x13_decision_card_has_zero_scenario_actions",
+      "seconds": 4.202,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_phase5b_simulation_relevance.test_scenario_lab_created_decision_excludes_clinic_moves",
+      "seconds": 4.253,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_policies.Store.test_decision_carries_citations_for_the_bottleneck",
+      "seconds": 0.011,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_policies.Store.test_expired_policy_is_ignored",
+      "seconds": 0.011,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_policies.Store.test_malformed_and_contradictory_stores_fail_loudly",
+      "seconds": 0.01,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_policies.Store.test_numeric_file_requires_explicit_demo_approval",
+      "seconds": 0.013,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_policies.Store.test_policies_from_rag_drive_the_same_decision",
+      "seconds": 0.009,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_policies.Store.test_policy_without_source_is_refused",
+      "seconds": 0.007,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_policies.Store.test_removing_the_policy_blocks_the_change",
+      "seconds": 0.009,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_policies.Store.test_retrieved_value_overrides_input_and_conflict_is_audited",
+      "seconds": 0.009,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_policies.Store.test_search_english_and_arabic",
+      "seconds": 0.009,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_policies.Store.test_unapproved_policy_draft_is_never_used_as_a_constraint",
+      "seconds": 0.009,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_policies.Store.test_values_carry_their_source",
+      "seconds": 0.008,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_r4_decision_integration.DecisionR4Integration.test_icu_escalation_excludes_clinic_moves_and_leaves_csv_unchanged",
+      "seconds": 4.352,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_r4_fix_and_routing.VerifiedCalendarRegression.test_calendar_is_bounded",
+      "seconds": 1.662,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_r4_fix_and_routing.VerifiedCalendarRegression.test_closed_or_dates_never_have_capacity",
+      "seconds": 0.003,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_r4_fix_and_routing.VerifiedCalendarRegression.test_r4_scheduled_moves_fail_closed_without_case_team_ids",
+      "seconds": 4.73,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_r4_fix_and_routing.AssistantRegression.test_surgery_count_with_request_for_source",
+      "seconds": 3.271,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_release_state.test_bootstrap_restart_and_cold_restore",
+      "seconds": 21.337,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_role_matrix.ApiRoleMatrix.test_every_openapi_route_has_verified_status_for_each_role",
+      "seconds": 10.31,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_role_matrix.ApiRoleMatrix.test_login_lockout_after_five_wrong_passwords",
+      "seconds": 3.177,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_role_matrix.ApiRoleMatrix.test_role_is_server_side_and_logout_revokes_only_that_session",
+      "seconds": 3.258,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_scenario_relevance_filter.test_scenario_arbitration_drops_clinic_moves_but_keeps_icu_surgery",
+      "seconds": 0.002,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_schema_drift.SchemaDrift.test_all_csv_headers_match_sqlite_columns",
+      "seconds": 0.013,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_schema_drift.SchemaDrift.test_contract_file_exists_for_every_source_table",
+      "seconds": 0.002,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_schema_drift.SchemaDrift.test_declared_foreign_keys_hold_for_loaded_data",
+      "seconds": 0.63,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_store.Store.test_a_crash_while_writing_leaves_the_previous_state_intact",
+      "seconds": 0.011,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_store.Store.test_all_decision_history_survives_compaction_threshold",
+      "seconds": 0.011,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_store.Store.test_decisions_sandbox_and_revision_are_saved_together",
+      "seconds": 0.007,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_store.Store.test_legacy_two_file_state_is_migrated_once",
+      "seconds": 0.008,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_store.Store.test_reconcile_repairs_statuses_that_disagree_with_the_sandbox",
+      "seconds": 0.009,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_store.Store.test_revision_never_goes_back_even_when_the_applied_list_does",
+      "seconds": 0.001,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_store.test_preserves_501_pending_decisions",
+      "seconds": 0.015,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_transfer_review.test_relative_outcomes_determine_preference",
+      "seconds": 0.001,
+      "result": "passed"
+    }
+  ],
+  "browser": [
+    {
+      "test": "tests.test_browser.Browser.test_a_overview_and_layout",
+      "seconds": 19.652,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_browser.Browser.test_b_transfer",
+      "seconds": 92.908,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_browser.Browser.test_c_infeasible",
+      "seconds": 3.004,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_browser.Browser.test_chat_provider_failures_preserve_operational_summary",
+      "seconds": 2.41,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_browser.Browser.test_d_chat_in_both_languages",
+      "seconds": 4.499,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_browser.Browser.test_delayed_history",
+      "seconds": 1.725,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_browser.Browser.test_forecast_loading_retry_and_date_tooltip",
+      "seconds": 20.021,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_browser.Browser.test_hour_boundaries_and_keyboard",
+      "seconds": 1.039,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_browser.Browser.test_mobile_menu",
+      "seconds": 1.396,
+      "result": "passed"
+    },
+    {
+      "test": "tests.test_browser.Browser.test_routes_in_both_languages",
+      "seconds": 14.653,
+      "result": "passed"
+    }
+  ],
+  "concurrent_decisions": [
+    {
+      "test": "tests.test_engineering_hardening.test_conflicting_manager_approvals_are_serialized",
+      "seconds": 47.062,
+      "result": "passed"
+    }
+  ]
+}

@@ -2,7 +2,12 @@
  * but no building geometry, so each department type gets a fixed place on a floor. */
 
 export type TwinBed = { id: string; room: string; occupied: boolean };
-export type TwinOrRoom = { id: string; name: string; booked_min_on_day: number; capacity_min: number };
+export type TwinOrRoom = {
+  id: string;
+  name: string;
+  booked_min_on_day: number;
+  capacity_min: number;
+};
 export type TwinDept = {
   id: string;
   type: string;
@@ -18,9 +23,23 @@ export type TwinDept = {
   occupied?: number;
   rooms?: TwinOrRoom[];
 };
-export type TwinMap = { as_of: string; departments: TwinDept[]; closed_beds: number; note: string; sources: string[] };
+export type TwinMap = {
+  as_of: string;
+  departments: TwinDept[];
+  closed_beds: number;
+  note: string;
+  sources: string[];
+};
 
-export const FLOOR_OF: Record<string, number> = { ER: 0, IMAGING: 0, LAB: 0, OR: 1, CLINIC: 1, ICU: 2, WARD: 3 };
+export const FLOOR_OF: Record<string, number> = {
+  ER: 0,
+  IMAGING: 0,
+  LAB: 0,
+  OR: 1,
+  CLINIC: 1,
+  ICU: 2,
+  WARD: 3,
+};
 export const FLOORS = [0, 1, 2, 3];
 export const FLOOR_W = 26;
 export const FLOOR_D = 15;
@@ -38,7 +57,12 @@ const RECT: Record<string, [number, number, number, number]> = {
 };
 // rooms of the service departments (rooms.csv), which the twin endpoint does not enumerate
 const STATIC_ROOMS: Record<string, string[]> = {
-  CLINIC: ["Cardiology Clinic 1", "Cardiology Clinic 2", "Cardiology Clinic 3", "Cardiology Clinic 4"],
+  CLINIC: [
+    "Cardiology Clinic 1",
+    "Cardiology Clinic 2",
+    "Cardiology Clinic 3",
+    "Cardiology Clinic 4",
+  ],
   IMAGING: ["Imaging Room"],
   LAB: ["Laboratory Room"],
 };
@@ -55,7 +79,28 @@ export type RoomBox = {
   beds: (TwinBed & { x: number; z: number })[];
   or?: TwinOrRoom;
 };
-export type DeptBox = { dept: TwinDept; floor: number; cx: number; cz: number; w: number; d: number; rooms: RoomBox[] };
+export function roomLabel(room: RoomBox, lang: string) {
+  if (lang !== "ar") return room.name;
+  const prefix: Record<string, string> = {
+    WARD: "غرفة القسم الداخلي",
+    ICU: "غرفة العناية المركزة",
+    ER: "حجرة الطوارئ",
+    OR: "غرفة عمليات",
+    CLINIC: "عيادة القلب",
+    IMAGING: "غرفة الأشعة",
+    LAB: "المعمل",
+  };
+  return [prefix[room.type] ?? room.name, room.name.match(/\d+$/)?.[0]].filter(Boolean).join(" ");
+}
+export type DeptBox = {
+  dept: TwinDept;
+  floor: number;
+  cx: number;
+  cz: number;
+  w: number;
+  d: number;
+  rooms: RoomBox[];
+};
 
 function grid(n: number, w: number, d: number) {
   let best = { c: 1, r: n };

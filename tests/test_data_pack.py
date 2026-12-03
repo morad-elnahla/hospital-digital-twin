@@ -97,7 +97,7 @@ class Snapshot(unittest.TestCase):
         er = td.dept_by_type["ER"]
         self.assertEqual(o["er"]["arrivals"][-1], float(td.metrics["2026-10-16"][er]["arrivals_count"]))
         self.assertEqual(len(o["departments"]), 7)
-        self.assertEqual(len(o["pack_simulations"]), len(td.t["simulation_runs"]))
+        self.assertEqual(len(o["pack_simulations"]), min(20, len(td.t["simulation_runs"])))
 
 
 class Agents(unittest.TestCase):

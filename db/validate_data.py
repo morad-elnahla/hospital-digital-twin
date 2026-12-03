@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import date
+import hashlib
+import sqlite3
+from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 
 from hospital_agents.insights import quality
@@ -18,10 +21,15 @@ def generate(db_path: Path = ROOT / "runtime" / "hdt.sqlite", output: Path = ROO
                 for c in result["checks"] if c["status"] == "fail"]
     warnings = [{"check": c["name"], "value": c["value"], "detail": c["detail"]}
                 for c in result["checks"] if c["status"] == "warn"]
+    with closing(sqlite3.connect(db_path)) as conn:
+        metadata = dict(conn.execute("SELECT key,value FROM hdt_metadata"))
     report = {
+        "dataset_sha256": metadata["dataset_sha256"],
+        "data_version": metadata["data_version"],
+        "validator_sha256": hashlib.sha256(Path(__file__).read_bytes() + (ROOT / "hospital_agents/insights.py").read_bytes()).hexdigest(),
         "report_type": "SQLite-backed synthetic data validation",
-        "generated_on": date.today().isoformat(),
-        "source": str(db_path),
+        "generated_on": datetime.now(timezone.utc).isoformat(),
+        "source": "runtime/hdt.sqlite",
         "table_count": len(row_counts),
         "visit_count": row_counts["visits"],
         "bed_stay_count": row_counts["bed_stays"],
@@ -30,10 +38,10 @@ def generate(db_path: Path = ROOT / "runtime" / "hdt.sqlite", output: Path = ROO
         "period": {"from": td.first_day, "to": td.last_day},
         "row_counts": row_counts,
         "checks": result["checks"],
-        "summary": result["summary"],
+        "summary": {status: result["summary"].get(status, 0) for status in ("pass", "warn", "fail")},
         "unresolved_quality_checks": failures,
         "warnings": warnings,
-        "evidence": {"confirmed_computation": {"source": str(db_path), "method": "read-only checks over loaded source rows"},
+        "evidence": {"confirmed_computation": {"source": "runtime/hdt.sqlite", "method": "read-only checks over loaded source rows"},
                      "model_estimate": [], "assumption": [], "unavailable": []},
         "limitations": ["Synthetic data only; no clinical validation",
                         "Source CSV values are loaded unchanged; this report applies documented counting conventions.",

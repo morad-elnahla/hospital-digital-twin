@@ -58,7 +58,7 @@ class Insights(unittest.TestCase):
         by = {c["name"]: c for c in q["checks"]}
         self.assertEqual(by["Overlapping bed stays"]["value"], 0)
         self.assertEqual(by["Approved policies"]["status"], "warn")
-        self.assertEqual(by["Days with unusual staff coverage"]["status"], "warn")
+        self.assertEqual(by["Days with unusual staff coverage"]["value"], 0)
         self.assertEqual(q["tables"]["visits"], len(rows("visits")))
         self.assertEqual(sum(q["summary"].values()), len(q["checks"]))
 

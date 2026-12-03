@@ -16,11 +16,19 @@ export default defineConfig({
         build: {
           assetsInlineLimit: (file: string) => /\.(jpe?g|png|webp)$/.test(file),
           // Stable paths: app.py serves the generated dashboard and assets without a hash manifest.
-          rolldownOptions: { output: { entryFileNames: "assets/[name].js", chunkFileNames: "assets/[name].js", assetFileNames: "assets/[name][extname]" } },
+          rolldownOptions: {
+            output: {
+              entryFileNames: "assets/[name].js",
+              chunkFileNames: "assets/[name].js",
+              assetFileNames: "assets/[name][extname]",
+            },
+          },
         },
         experimental: {
           renderBuiltUrl(filename: string, { hostType }: { hostType: string }) {
-            return hostType === "js" ? { runtime: `"/ui/" + ${JSON.stringify(filename)}` } : "/ui/" + filename;
+            return hostType === "js"
+              ? { runtime: `"/ui/" + ${JSON.stringify(filename)}` }
+              : "/ui/" + filename;
           },
         },
       }

@@ -31,10 +31,18 @@ const tooltipStyle = {
 
 function useDay() {
   return (d: string) =>
-    typeof d === "string" && /^\d{4}-\d{2}-\d{2}/.test(d) ? `${+d.slice(8, 10)}/${+d.slice(5, 7)}` : String(d);
+    typeof d === "string" && /^\d{4}-\d{2}-\d{2}/.test(d)
+      ? `${+d.slice(8, 10)}/${+d.slice(5, 7)}`
+      : String(d);
 }
 
-export type Series = { key: string; label: string; color: string; dashed?: boolean; area?: boolean };
+export type Series = {
+  key: string;
+  label: string;
+  color: string;
+  dashed?: boolean;
+  area?: boolean;
+};
 
 export function TrendChart({
   data,
@@ -66,16 +74,57 @@ export function TrendChart({
             ))}
           </defs>
           <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-          <XAxis dataKey={x} tickFormatter={day} tick={tick} axisLine={false} tickLine={false} reversed={lang === "ar"} minTickGap={16} />
-          <YAxis tick={tick} axisLine={false} tickLine={false} width={44} orientation={lang === "ar" ? "right" : "left"} />
-          <Tooltip {...tooltipStyle} labelFormatter={day} formatter={(v: number, n: string) => [`${fmt(v)}${unit ? " " + unit : ""}`, n]} />
-          {series.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />}
+          <XAxis
+            dataKey={x}
+            tickFormatter={day}
+            tick={tick}
+            axisLine={false}
+            tickLine={false}
+            reversed={false}
+            minTickGap={16}
+          />
+          <YAxis
+            tick={tick}
+            axisLine={false}
+            tickLine={false}
+            width={44}
+            orientation={lang === "ar" ? "right" : "left"}
+          />
+          <Tooltip
+            {...tooltipStyle}
+            labelFormatter={(label, payload) => day(String(payload?.[0]?.payload?.[x] ?? label))}
+            formatter={(v: number, n: string) => [`${fmt(v)}${unit ? " " + unit : ""}`, n]}
+          />
+          {series.length > 1 && (
+            <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
+          )}
           {marker && <ReferenceLine x={marker} stroke="var(--simulation)" strokeDasharray="4 4" />}
           {series.map((s) =>
             s.area ? (
-              <Area key={s.key} type="monotone" dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2} fill={`url(#g-${s.key})`} animationDuration={900} connectNulls />
+              <Area
+                key={s.key}
+                type="monotone"
+                dataKey={s.key}
+                name={s.label}
+                stroke={s.color}
+                strokeWidth={2}
+                fill={`url(#g-${s.key})`}
+                animationDuration={900}
+                connectNulls
+              />
             ) : (
-              <Line key={s.key} type="monotone" dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2} strokeDasharray={s.dashed ? "5 4" : undefined} dot={false} animationDuration={900} connectNulls />
+              <Line
+                key={s.key}
+                type="monotone"
+                dataKey={s.key}
+                name={s.label}
+                stroke={s.color}
+                strokeWidth={2}
+                strokeDasharray={s.dashed ? "5 4" : undefined}
+                dot={false}
+                animationDuration={900}
+                connectNulls
+              />
             ),
           )}
         </ComposedChart>
@@ -85,28 +134,105 @@ export function TrendChart({
 }
 
 /** Forecast with a shaded lower-upper band. Rows: {date, observed?, predicted, lower, upper, actual}. */
-export function ForecastChart({ data, height = 240, unit, marker }: { data: Record<string, unknown>[]; height?: number; unit?: string; marker?: string }) {
+export function ForecastChart({
+  data,
+  height = 240,
+  unit,
+  marker,
+}: {
+  data: Record<string, unknown>[];
+  height?: number;
+  unit?: string;
+  marker?: string;
+}) {
   const day = useDay();
   const { t, lang } = useApp();
-  const rows = data.map((r) => ({ ...r, band: r.lower != null && r.upper != null ? [r.lower, r.upper] : null }));
+  const rows = data.map((r) => ({
+    ...r,
+    band: r.lower != null && r.upper != null ? [r.lower, r.upper] : null,
+  }));
   return (
     <div dir="ltr" style={{ height }}>
       <ResponsiveContainer>
         <ComposedChart data={rows} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
           <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-          <XAxis dataKey="date" tickFormatter={day} tick={tick} axisLine={false} tickLine={false} reversed={lang === "ar"} minTickGap={16} />
-          <YAxis tick={tick} axisLine={false} tickLine={false} width={44} orientation={lang === "ar" ? "right" : "left"} />
+          <XAxis
+            dataKey="date"
+            tickFormatter={day}
+            tick={tick}
+            axisLine={false}
+            tickLine={false}
+            reversed={false}
+            minTickGap={16}
+          />
+          <YAxis
+            tick={tick}
+            axisLine={false}
+            tickLine={false}
+            width={44}
+            orientation={lang === "ar" ? "right" : "left"}
+          />
           <Tooltip
             {...tooltipStyle}
-            labelFormatter={day}
-            formatter={(v: number | number[], n: string) => [Array.isArray(v) ? `${fmt(v[0])} – ${fmt(v[1])}` : `${fmt(v)}${unit ? " " + unit : ""}`, n]}
+            labelFormatter={(label, payload) =>
+              day(String(payload?.[0]?.payload?.["date"] ?? label))
+            }
+            formatter={(v: number | number[], n: string) => [
+              Array.isArray(v)
+                ? `${fmt(v[0])} – ${fmt(v[1])}`
+                : `${fmt(v)}${unit ? " " + unit : ""}`,
+              n,
+            ]}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
-          {marker && <ReferenceLine x={marker} stroke="var(--simulation)" strokeDasharray="4 4" label={{ value: t("replay_marker"), fontSize: 10, fill: "var(--muted-foreground)" }} />}
-          <Area type="monotone" dataKey="band" name={t("range_1sd")} stroke="none" fill="var(--forecast)" fillOpacity={0.14} animationDuration={900} />
-          <Line type="monotone" dataKey="observed" name={t("observed")} stroke="var(--observed)" strokeWidth={2} dot={false} connectNulls animationDuration={900} />
-          <Line type="monotone" dataKey="predicted" name={t("forecast")} stroke="var(--forecast)" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls animationDuration={900} />
-          <Line type="monotone" dataKey="actual" name={t("observed") + " ✓"} stroke="var(--foreground)" strokeWidth={0} dot={{ r: 3, fill: "var(--foreground)" }} connectNulls={false} animationDuration={900} />
+          {marker && (
+            <ReferenceLine
+              x={marker}
+              stroke="var(--simulation)"
+              strokeDasharray="4 4"
+              label={{ value: t("replay_marker"), fontSize: 10, fill: "var(--muted-foreground)" }}
+            />
+          )}
+          <Area
+            type="monotone"
+            dataKey="band"
+            name={t("range_1sd")}
+            stroke="none"
+            fill="var(--forecast)"
+            fillOpacity={0.14}
+            animationDuration={900}
+          />
+          <Line
+            type="monotone"
+            dataKey="observed"
+            name={t("observed")}
+            stroke="var(--observed)"
+            strokeWidth={2}
+            dot={false}
+            connectNulls
+            animationDuration={900}
+          />
+          <Line
+            type="monotone"
+            dataKey="predicted"
+            name={t("forecast")}
+            stroke="var(--forecast)"
+            strokeWidth={2}
+            strokeDasharray="5 4"
+            dot={false}
+            connectNulls
+            animationDuration={900}
+          />
+          <Line
+            type="monotone"
+            dataKey="actual"
+            name={t("observed") + " ✓"}
+            stroke="var(--foreground)"
+            strokeWidth={0}
+            dot={{ r: 3, fill: "var(--foreground)" }}
+            connectNulls={false}
+            animationDuration={900}
+          />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -135,23 +261,70 @@ export function Bars({
   return (
     <div dir="ltr" style={{ height }}>
       <ResponsiveContainer>
-        <BarChart data={data} layout={horizontal ? "vertical" : "horizontal"} margin={{ top: 8, right: 8, left: horizontal ? 8 : -12, bottom: 0 }}>
-          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={!!horizontal} horizontal={!horizontal} />
+        <BarChart
+          data={data}
+          layout={horizontal ? "vertical" : "horizontal"}
+          margin={{ top: 8, right: 8, left: horizontal ? 8 : -12, bottom: 0 }}
+        >
+          <CartesianGrid
+            stroke="var(--border)"
+            strokeDasharray="3 3"
+            vertical={!!horizontal}
+            horizontal={!horizontal}
+          />
           {horizontal ? (
             <>
               <XAxis type="number" tick={tick} axisLine={false} tickLine={false} />
-              <YAxis type="category" dataKey={x} tick={tick} axisLine={false} tickLine={false} width={110} orientation={lang === "ar" ? "right" : "left"} />
+              <YAxis
+                type="category"
+                dataKey={x}
+                tick={tick}
+                axisLine={false}
+                tickLine={false}
+                width={110}
+                orientation={lang === "ar" ? "right" : "left"}
+              />
             </>
           ) : (
             <>
-              <XAxis dataKey={x} tickFormatter={day} tick={tick} axisLine={false} tickLine={false} reversed={lang === "ar"} minTickGap={8} />
-              <YAxis tick={tick} axisLine={false} tickLine={false} width={44} orientation={lang === "ar" ? "right" : "left"} />
+              <XAxis
+                dataKey={x}
+                tickFormatter={day}
+                tick={tick}
+                axisLine={false}
+                tickLine={false}
+                reversed={false}
+                minTickGap={8}
+              />
+              <YAxis
+                tick={tick}
+                axisLine={false}
+                tickLine={false}
+                width={44}
+                orientation={lang === "ar" ? "right" : "left"}
+              />
             </>
           )}
-          <Tooltip {...tooltipStyle} cursor={{ fill: "var(--muted)" }} labelFormatter={day} formatter={(v: number, n: string) => [`${fmt(v)}${unit ? " " + unit : ""}`, n]} />
-          {series.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />}
+          <Tooltip
+            {...tooltipStyle}
+            cursor={{ fill: "var(--muted)" }}
+            labelFormatter={(label, payload) => day(String(payload?.[0]?.payload?.[x] ?? label))}
+            formatter={(v: number, n: string) => [`${fmt(v)}${unit ? " " + unit : ""}`, n]}
+          />
+          {series.length > 1 && (
+            <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
+          )}
           {series.map((s) => (
-            <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} stackId={stacked ? "a" : undefined} radius={stacked ? 0 : horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0]} animationDuration={900} maxBarSize={36} />
+            <Bar
+              key={s.key}
+              dataKey={s.key}
+              name={s.label}
+              fill={s.color}
+              stackId={stacked ? "a" : undefined}
+              radius={stacked ? 0 : horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0]}
+              animationDuration={900}
+              maxBarSize={36}
+            />
           ))}
         </BarChart>
       </ResponsiveContainer>
@@ -161,7 +334,8 @@ export function Bars({
 
 export function Spark({ values, color = "var(--primary)" }: { values: number[]; color?: string }) {
   const data = values.map((v, i) => ({ i, v }));
-  const id = "s" + Math.abs(values.reduce((a, b, i) => a + b * (i + 1), 0)).toFixed(0) + color.length;
+  const id =
+    "s" + Math.abs(values.reduce((a, b, i) => a + b * (i + 1), 0)).toFixed(0) + color.length;
   return (
     <div dir="ltr" className="h-10">
       <ResponsiveContainer>
@@ -172,7 +346,15 @@ export function Spark({ values, color = "var(--primary)" }: { values: number[]; 
               <stop offset="100%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <Area type="monotone" dataKey="v" stroke={color} strokeWidth={1.8} fill={`url(#${id})`} isAnimationActive animationDuration={700} />
+          <Area
+            type="monotone"
+            dataKey="v"
+            stroke={color}
+            strokeWidth={1.8}
+            fill={`url(#${id})`}
+            isAnimationActive
+            animationDuration={700}
+          />
         </AreaChart>
       </ResponsiveContainer>
     </div>

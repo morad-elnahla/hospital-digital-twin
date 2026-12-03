@@ -3,7 +3,9 @@ import { scenarioBedViews, formatScenarioAction } from "@/lib/scenario-ui";
 import { fmtWhen } from "@/lib/i18n";
 
 const t = (key: string, v: Record<string, string | number> = {}) =>
-  `${key} ${Object.entries(v).map(([k, value]) => `${k}=${value}`).join(" ")}`;
+  `${key} ${Object.entries(v)
+    .map(([k, value]) => `${k}=${value}`)
+    .join(" ")}`;
 
 describe("Scenario Lab display", () => {
   it("keeps before/after shortfall and utilization aligned with the scenario table", () => {
@@ -19,11 +21,15 @@ describe("Scenario Lab display", () => {
   });
 
   it("renders surgery actions as booking and readable slot details", () => {
-    const value = formatScenarioAction({
-      booking_id: "B-7",
-      from_slot: { domain: "OR", resource_id: "OR-1", start: "2026-10-17T08:00:00" },
-      to_slot: { domain: "OR", resource_id: "OR-2", start: "2026-10-18T09:30:00" },
-    }, "ar", t);
+    const value = formatScenarioAction(
+      {
+        booking_id: "B-7",
+        from_slot: { domain: "OR", resource_id: "OR-1", start: "2026-10-17T08:00:00" },
+        to_slot: { domain: "OR", resource_id: "OR-2", start: "2026-10-18T09:30:00" },
+      },
+      "ar",
+      t,
+    );
     expect(value).toContain("id=B-7");
     expect(value).toContain("OR-1");
     expect(value).toContain("OR-2");

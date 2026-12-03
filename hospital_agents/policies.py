@@ -71,7 +71,7 @@ def parse_policy(path: Path) -> PolicyDoc:
         expires = date.fromisoformat(head["expires"]) if "expires" in head else None
     except ValueError as e:
         raise PolicyStoreError(f"{path.name}: {e}") from None
-    approved_raw = head.get("approved", "true").lower()
+    approved_raw = head.get("approved", "false" if head.get("key") else "true").lower()
     if approved_raw not in {"true", "false"}:
         raise PolicyStoreError(f"{path.name}: approved must be true or false")
     return PolicyDoc(head["id"], head["source"], m.group(2).strip(),

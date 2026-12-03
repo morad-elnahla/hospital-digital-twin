@@ -29,6 +29,8 @@ def no_action_reason(decision) -> Msg | None:
 
 
 def _summary(decision, lang: str, created_lang: str) -> str:
+    if decision.card.transfer_review:
+        return decision.card.transfer_review["summary"][lang]
     if lang == created_lang:
         return decision.explanation.text
     ev = build_evidence(_facts(decision), lang)

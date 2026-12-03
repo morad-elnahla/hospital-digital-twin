@@ -4,8 +4,8 @@ run:
 	python app.py
 
 # Run each test file in a fresh process to keep memory use bounded.
-test: build-db
-	python scripts/run_tests.py
+test:
+	python scripts/verify_release.py
 
 schema:
 	python db/generate_schema.py

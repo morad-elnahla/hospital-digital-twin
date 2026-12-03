@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { canActOnDecision, decidePayload, noActionDisplay, noActionKind, previewMatches, runCreatedMessage, statusTone, unmetTotal } from "@/lib/decision-ui";
+import {
+  canActOnDecision,
+  decidePayload,
+  noActionDisplay,
+  noActionKind,
+  previewMatches,
+  runCreatedMessage,
+  statusTone,
+  unmetTotal,
+} from "@/lib/decision-ui";
 
 describe("decidePayload", () => {
   it("approve sends `note` (what app.py reads)", () => {
@@ -18,7 +27,14 @@ describe("canActOnDecision", () => {
     expect(canActOnDecision({ status: "PENDING" }, perms)).toBe(true);
   });
   it("blocks NO_ACTION and closed decisions even for a manager", () => {
-    for (const status of ["NO_ACTION", "ESCALATE", "APPLIED", "REJECTED", "ROLLED_BACK", "SUPERSEDED"]) {
+    for (const status of [
+      "NO_ACTION",
+      "ESCALATE",
+      "APPLIED",
+      "REJECTED",
+      "ROLLED_BACK",
+      "SUPERSEDED",
+    ]) {
       expect(canActOnDecision({ status }, perms)).toBe(false);
     }
   });
@@ -48,17 +64,25 @@ describe("noActionDisplay", () => {
     expect(d?.unmet).toBe(0);
   });
   it("unmet > 0 with no proposals → need exists but no proposals available", () => {
-    const d = noActionDisplay({ no_action_code: "none.reason.no_proposals", card: { unmet: { ICU: 3 } } });
+    const d = noActionDisplay({
+      no_action_code: "none.reason.no_proposals",
+      card: { unmet: { ICU: 3 } },
+    });
     expect(d?.labelKey).toBe("no_action_need_no_proposals");
     expect(d?.unmet).toBe(3);
   });
   it("unmet > 0 with all proposals rejected → shortfall with no safe action", () => {
-    const d = noActionDisplay({ no_action_code: "none.reason.all_rejected", card: { unmet: { WARD: 5 } } });
+    const d = noActionDisplay({
+      no_action_code: "none.reason.all_rejected",
+      card: { unmet: { WARD: 5 } },
+    });
     expect(d?.labelKey).toBe("no_action_all_rejected");
     expect(d?.unmet).toBe(5);
   });
   it("advisory stays advisory regardless of unmet", () => {
-    expect(noActionDisplay({ no_action_code: "none.reason.advisory" })?.labelKey).toBe("no_action_advisory");
+    expect(noActionDisplay({ no_action_code: "none.reason.advisory" })?.labelKey).toBe(
+      "no_action_advisory",
+    );
   });
   it("reads `unmet` from list items and `card.unmet` from detail views", () => {
     expect(unmetTotal({ unmet: { ICU: 2, WARD: 1 } })).toBe(3);
@@ -87,10 +111,14 @@ describe("runCreatedMessage", () => {
     expect(runCreatedMessage({ status: "PENDING" }, "ar")).toContain("معلّقة");
   });
   it("shows the NO_ACTION reason when the run closed itself", () => {
-    expect(runCreatedMessage({ status: "NO_ACTION", note: "لا يوجد إجراء" }, "ar")).toBe("لا يوجد إجراء");
+    expect(runCreatedMessage({ status: "NO_ACTION", note: "لا يوجد إجراء" }, "ar")).toBe(
+      "لا يوجد إجراء",
+    );
   });
   it("uses the explicit escalation label for residual shortfall", () => {
-    expect(runCreatedMessage({ status: "ESCALATE" }, "en")).toBe("ESCALATE — residual shortfall; manager escalation required");
+    expect(runCreatedMessage({ status: "ESCALATE" }, "en")).toBe(
+      "ESCALATE — residual shortfall; manager escalation required",
+    );
   });
 });
 

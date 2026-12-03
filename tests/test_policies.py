@@ -86,6 +86,14 @@ class Store(unittest.TestCase):
         with self.assertRaises(PolicyStoreError):
             FolderPolicyRetriever(self.p)
 
+    def test_numeric_file_requires_explicit_demo_approval(self):
+        fixture = self.p / "nurse-ratio-icu.md"
+        fixture.write_text(fixture.read_text().replace("approved: true\n", ""))
+        retriever = FolderPolicyRetriever(self.p)
+        values = run(retriever.values(["ICU"], NOW))
+        self.assertFalse(next(d for d in retriever.docs if d.unit == "ICU").approved)
+        self.assertNotIn("nurse.max_patients_per_nurse:ICU", values.values)
+
     def test_search_english_and_arabic(self):
         r = FolderPolicyRetriever(self.p)
         self.assertEqual(run(r.search("ICU nurse ratio"))[0].doc_id, "nurse-ratio-icu")

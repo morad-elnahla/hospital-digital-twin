@@ -20,7 +20,8 @@ def test_er_arrival_surge_reports_unavailable_bed_relation_and_bed_addition_is_a
         assert row["shortfall"] == max(0, __import__("math").ceil(row["demand"] - 1e-9) - original_beds)
         assert what_if["status"] == "assumption" and what_if["template_approved"] is False
         assert what_if["shortfall"] == max(0, row["shortfall"] - 12)
-        assert (what_if["nurses_needed"], what_if["nurses_on_shift"], what_if["observed_patients_per_nurse"]) == (12, 5, 4.8)
+        assert (what_if["nurses_needed"], what_if["nurses_on_shift"], what_if["hypothetical_beds_per_nurse"]) == (12, 5, 4.8)
+        assert what_if["observed_patients_per_nurse"] == snapshot.pools["ICU:beds"].committed / 5
     finally:
         temp.cleanup()
 

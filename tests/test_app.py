@@ -193,7 +193,7 @@ class Api(unittest.TestCase):
         self.assertEqual(sim["bed_change"], {"ER": 0, "ICU": 0, "WARD": 0})
         self.assertEqual(sim["before"]["ICU"]["shortfall_beds"], sim["after"]["ICU"]["shortfall_beds"])
         self.assertEqual(sim["capacity_cost_change_egp_per_day"], 0)
-        self.assertTrue({"Waiting time change", "Revenue at risk change", "Overtime change"}.issubset(
+        self.assertTrue({"Time to see a clinician", "Revenue at risk change", "Overtime change"}.issubset(
             {u["metric"] for u in sim["unavailable"]}))
         self.assertEqual(self.call("/api/decisions", who="viewer")[1], [])
 

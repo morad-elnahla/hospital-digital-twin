@@ -17,7 +17,7 @@ from .card import Decision, build_card
 from .config import Settings
 from .contracts import PolicyBundle, PoolAdjustment, Proposal, Reschedule, SharedInputs, to_jsonable
 from .explain import TemplateExplainer
-from .ports import AuditEvent, AuditSink, Explainer, Passage, PolicyRetriever, Simulator
+from .ports import Explanation, AuditEvent, AuditSink, Explainer, Passage, PolicyRetriever, Simulator
 
 
 # Pool kind -> search topic. English on purpose: it is matched against the corpus language,
@@ -87,7 +87,7 @@ class Orchestrator:
         except Exception:
             return ()
 
-    async def run(self, inputs: SharedInputs, context: str = "") -> Decision:
+    async def run(self, inputs: SharedInputs, context: str = "", selected_beds: int | None = None) -> Decision:
         """`context` (scenario, policy revision, run number...) is part of the decision id."""
         version = f"{__version__}|twin:{inputs.twin.version}|forecast:{inputs.forecast.model_version}"
         self._log("run.started", version)
@@ -124,6 +124,34 @@ class Orchestrator:
         scored = await asyncio.gather(*(self._score(inputs, p) for p in unique.values()))
         resolution = self.arbitrator.resolve(inputs.twin, inputs.policies, scored)
 
+        from .bed_flow import ScenarioFlow
+        from .transfer_review import review_transfers
+        review = (review_transfers(self.simulator, inputs, resolution, self.arbitrator)
+                  if isinstance(self.simulator, ScenarioFlow) else None)
+        if selected_beds is not None:
+            options = review["options"] if review else ()
+            if type(selected_beds) is not int or selected_beds not in [o["beds"] for o in options]:
+                raise ValueError("Selected transfer quantity is unavailable. Run preview again.")
+            review["selected_beds"] = selected_beds
+            for action in review.get("selected_actions", ()):
+                action["delta"] = selected_beds if action["delta"] > 0 else -selected_beds
+            if selected_beds != review["review_quantity"]:
+                revised = []
+                for p in resolution.accepted:
+                    if p.id not in review["proposal_ids"]:
+                        revised.append(p)
+                    elif selected_beds:
+                        from .messages import Msg
+                        actions = tuple(dataclasses.replace(a, delta=selected_beds if a.delta > 0 else -selected_beds) for a in p.actions)
+                        chosen = dataclasses.replace(p, actions=actions, impact=None,
+                            title=Msg("transfer.selected", n=selected_beds),
+                            rationale=(Msg("transfer.selected", n=selected_beds),),
+                            unmet=p.unmet + review["review_quantity"] - selected_beds)
+                        revised.append(await self._score(inputs, chosen))
+                gated = self.arbitrator.resolve(inputs.twin, inputs.policies, revised)
+                if gated.rejected:
+                    raise ValueError("Selected transfer failed its constraints. Run preview again.")
+                resolution = dataclasses.replace(resolution, accepted=gated.accepted)
         joint = None
         if self.simulator and resolution.accepted:
             try:
@@ -135,11 +163,14 @@ class Orchestrator:
             (inputs.twin.version + "|" + context + "|" + ",".join(sorted(p.id for p in resolution.accepted))).encode()
         ).hexdigest()[:10]
         card = build_card(decision_id, inputs, self.settings, reports,
-                          resolution.accepted, resolution.rejected, joint)
+                          resolution.accepted, resolution.rejected, joint, review)
         needs_approval = any(isinstance(a, (PoolAdjustment, Reschedule))
                              for p in resolution.accepted for a in p.actions)
-        explanation = await self.explainer.explain({**to_jsonable(card), "needs_human_approval": needs_approval},
-                                                   self.settings.language)
+        if review:
+            explanation = Explanation(review["summary"][self.settings.language], "template", True)
+        else:
+            explanation = await self.explainer.explain({**to_jsonable(card), "needs_human_approval": needs_approval},
+                                                       self.settings.language)
 
         sim_run = inputs.simulation.run_id if inputs.simulation else "none"
         decision = Decision(

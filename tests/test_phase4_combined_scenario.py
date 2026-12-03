@@ -1,6 +1,27 @@
 from phase4_helpers import app_and_snapshot
 
 
+def test_agents_reserve_donor_beds_from_the_modified_snapshot():
+    from hospital_agents.auth import Principal
+
+    temp, app, as_of, snapshot = app_and_snapshot()
+    try:
+        manager = Principal("manager", "operations_manager")
+        for unit, value in (("ER", 4), ("WARD", 8)):
+            app.set_policy({"unit":unit, "value":value}, manager)
+        app.set_policy({"unit":"ER", "approve":True}, manager)
+        body = {"as_of": "2026-10-17T08:00:00", "unit":"WARD", "multiplier":1.5,
+                "interventions":[{"type":"bed_change", "unit":"ER", "delta":-1}]}
+        preview = app.simulate(body, manager)
+        assert preview["before"]["ER"]["beds"] == 11
+        assert preview["bed_change"]["WARD"] == 2
+        decision = app.run({**body, "simulation_id":preview["simulation_id"]}, manager)
+        assert decision["scenario_core"]["bed_demand"]["WARD"]["verified_action_beds"] == 2
+        assert not app.applied
+    finally:
+        temp.cleanup()
+
+
 def test_combined_staff_cut_demand_surge_and_move_rejects_violations_and_is_monotone():
     temp, app, as_of, snapshot = app_and_snapshot()
     try:

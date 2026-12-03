@@ -1,0 +1,3 @@
+data/*.csv -text
+data/*.json -text
+lovable_src/hdt-ui/src/** text eol=lf

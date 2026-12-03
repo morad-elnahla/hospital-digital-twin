@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import json
 import hmac
-import hmac
 import logging
 import os
+import sqlite3
 import socket
 import threading
 import time
@@ -87,6 +87,11 @@ def configure_logging() -> None:
     root_logger.setLevel(os.environ.get("HDT_LOG_LEVEL", "INFO").upper())
 
 
+class PgRequestRejected(Exception):
+    def __init__(self,response):
+        self.response=response
+
+
 def create_app(service: App | None = None) -> FastAPI:
     from contextlib import asynccontextmanager
 
@@ -95,21 +100,49 @@ def create_app(service: App | None = None) -> FastAPI:
         if web.state.service is None:
             runtime = Path(os.environ.get("HDT_RUNTIME_DIR", str(ROOT / "runtime")))
             data_dir = Path(os.environ.get("HDT_DATA_DIR", str(ROOT / "data")))
-            if os.environ.get("HDT_RESET_CREDENTIALS", "0") == "1":
-                (runtime / "users.json").unlink(missing_ok=True)
-                (runtime / "sessions.sqlite").unlink(missing_ok=True)
-            if data_dir.resolve() == (ROOT / "data").resolve() and not (runtime / "hdt.sqlite").exists():
-                from db.build_db import build
-                build(db_path=runtime / "hdt.sqlite")
-            web.state.service = App(data_dir, runtime, Path(os.environ.get("HDT_POLICY_DIR", str(ROOT / "policies"))))
+            if os.environ.get("DATABASE_URL"):
+                from hospital_agents.pg_backend import RemoteState
+                remote = RemoteState(os.environ["DATABASE_URL"])
+                try:
+                    import asyncio
+                    from psycopg import OperationalError
+                    from psycopg_pool import PoolTimeout
+                    for attempt in range(3):
+                        try:
+                            web.state.service = App(data_dir, remote=remote)
+                            break
+                        except (OperationalError, PoolTimeout):
+                            if attempt == 2:
+                                raise
+                            await asyncio.sleep(2 ** attempt)
+                    yield
+                finally:
+                    web.state.service = None
+                    remote.close()
+                return
+            if os.environ.get("HDT_REQUIRE_POSTGRES") == "1":
+                raise RuntimeError("DATABASE_URL is required by this deployment")
+            if not (runtime / "users.json").exists() and not os.environ.get("HDT_MANAGER_PASSWORD"):
+                raise RuntimeError("Set HDT_MANAGER_PASSWORD for first-time manager provisioning")
+            try:
+                web.state.service = App(data_dir, runtime, Path(os.environ.get("HDT_POLICY_DIR", str(ROOT / "policies"))))
+            except (RuntimeError, OSError, ValueError, sqlite3.Error):
+                logging.getLogger("hdt.startup").exception("Failed to initialize persisted state. Check the database version, volume permissions and recovery guide.")
+                yield
+                return
             creds = web.state.service.auth.initial_credentials
             if creds:
-                logging.getLogger("hdt.auth").warning("first_run_credentials", extra={"event": "auth.bootstrap",
-                    "fields": {"accounts": creds}})
+                logging.getLogger("hdt.auth").warning("accounts_initialized", extra={"event": "auth.bootstrap",
+                    "fields": {"accounts": sorted(creds)}})
         yield
 
     web = FastAPI(title="Hospital Digital Twin API", version="1.0.0", lifespan=lifespan)
     web.state.service = service
+
+    from hospital_agents.store import StoreConflict
+    @web.exception_handler(StoreConflict)
+    async def stale_store(request, exc):
+        return JSONResponse({"error": str(exc)}, status_code=409)
 
     @web.middleware("http")
     async def security_and_access_log(request: Request, call_next):
@@ -117,7 +150,13 @@ def create_app(service: App | None = None) -> FastAPI:
         # Older clients omit Content-Type while sending JSON. Normalize that request so
         # FastAPI's Pydantic model and generated OpenAPI schema remain authoritative.
         if request.method in ("POST", "PUT", "PATCH"):
-            raw_body = await request.body()
+            buffer = bytearray()
+            async for chunk in request.stream():
+                if len(buffer) + len(chunk) > 1024 * 1024:
+                    return JSONResponse({"error": "request too large"}, status_code=413)
+                buffer.extend(chunk)
+            raw_body = bytes(buffer)
+            request._body = raw_body
             content_type = request.headers.get("content-type", "")
             if raw_body.lstrip().startswith((b"{", b"[")) and "application/json" not in content_type:
                 request.scope["headers"] = [(k, b"application/json" if k.lower() == b"content-type" else v)
@@ -125,7 +164,27 @@ def create_app(service: App | None = None) -> FastAPI:
                 if not any(k.lower() == b"content-type" for k, _ in request.scope["headers"]):
                     request.scope["headers"].append((b"content-type", b"application/json"))
         try:
-            response = await call_next(request)
+            service = web.state.service
+            remote = getattr(service, "remote", None)
+            if remote and request.url.path.startswith("/api/"):
+                import psycopg
+                from psycopg_pool import PoolTimeout
+                try:
+                    async with remote.lock:
+                        with remote.db.transaction() as conn:
+                            # All state transitions, acknowledgments, audit and sessions share
+                            # one commit. Serialize writers across instances as well as threads.
+                            conn.execute("SELECT pg_advisory_xact_lock(82177912)")
+                            remote.refresh(service)
+                            response = await call_next(request)
+                            if response.status_code >= 400:
+                                raise PgRequestRejected(response)
+                except PgRequestRejected as rejected:
+                    response = rejected.response
+                except (psycopg.OperationalError, PoolTimeout):
+                    response = JSONResponse({"error":"database temporarily unavailable"},status_code=503)
+            else:
+                response = await call_next(request)
         except Exception:
             logging.getLogger("hdt.http").exception("request failed", extra={"event": "http.error",
                                          "fields": {"method": request.method, "path": request.url.path}})
@@ -216,6 +275,15 @@ def create_app(service: App | None = None) -> FastAPI:
     @web.get("/api/me", tags=["auth"])
     def me(request: Request): return _user(require(request, "read"))
 
+    @web.get("/livez", include_in_schema=False)
+    def live():
+        return {"live": True}
+
+    @web.get("/readyz", include_in_schema=False)
+    def ready():
+        available = web.state.service is not None and web.state.service.ready()
+        return JSONResponse({"ready": available}, status_code=200 if available else 503)
+
     @web.get("/api/meta", tags=["system"])
     def meta(request: Request): require(request, "read"); return svc(request).meta()
 
@@ -241,7 +309,7 @@ def create_app(service: App | None = None) -> FastAPI:
     def quality(request: Request): require(request, "read"); return svc(request).quality()
 
     @web.get("/api/status", tags=["system"])
-    def status(request: Request): require(request, "read"); return svc(request).status()
+    def status(request: Request): require(request, "read"); return svc(request).status(request.query_params.get("as_of"))
 
     @web.get("/api/knowledge", tags=["assistant"])
     def knowledge(request: Request): require(request, "read"); return svc(request).knowledge(query_params(request))
@@ -254,6 +322,10 @@ def create_app(service: App | None = None) -> FastAPI:
         authorization = request.headers.get("Authorization", "")
         if health_token and not hmac.compare_digest(authorization, f"Bearer {health_token}"):
             raise ApiError(HTTPStatus.UNAUTHORIZED, "health probe token required")
+        if not health_token:
+            identity = principal(request)
+            if not identity or not identity.can("decide"):
+                return {"ok": a.ready()}
         return a.health()
 
     @web.get("/api/twin", tags=["operations"])
@@ -358,7 +430,7 @@ class UvicornTestServer:
     def shutdown(self) -> None:
         self.server.should_exit = True
         if self._thread is not None and self._thread is not threading.current_thread():
-            self._thread.join(timeout=5)
+            self._thread.join()
 
     def server_close(self) -> None:
         try:
@@ -370,17 +442,17 @@ class UvicornTestServer:
 def make_server(data_dir: Path, port: int = 8000, host: str = "127.0.0.1", *,
                 runtime: Path = ROOT / "runtime", policy_dir: Path = ROOT / "policies") -> UvicornTestServer:
     # Preserve the test seam used by the previous app.py facade.
-    import hospital_agents.service as service_module
-    service_module.TwinData = TwinData
-    Handler.app = App(Path(data_dir), runtime, policy_dir)
+    Handler.app = App(Path(data_dir), runtime, policy_dir, twin_factory=TwinData)
     return UvicornTestServer(Handler.app, host, port)
 
 
 def main() -> None:
     llm.load_env(ROOT / ".env")
+    if not os.environ.get("RENDER") and os.environ.get("HDT_HOST", "127.0.0.1") in ("127.0.0.1","localhost","::1"):
+        llm.use_local_credentials(ROOT / ".env")
     configure_logging()
     host = os.environ.get("HDT_HOST", "127.0.0.1")
-    port = int(os.environ.get("HDT_PORT", "8000"))
+    port = int(os.environ.get("PORT") or os.environ.get("HDT_PORT", "8000"))
     uvicorn.run(app, host=host, port=port, log_config=None, access_log=False)
 
 

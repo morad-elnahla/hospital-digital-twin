@@ -16,7 +16,11 @@ export function installDomGuard() {
     return remove.call(this, child) as T;
   };
   const insert = Node.prototype.insertBefore;
-  Node.prototype.insertBefore = function <T extends Node>(this: Node, node: T, ref: Node | null): T {
+  Node.prototype.insertBefore = function <T extends Node>(
+    this: Node,
+    node: T,
+    ref: Node | null,
+  ): T {
     if (ref && ref.parentNode !== this) return insert.call(this, node, null) as T;
     return insert.call(this, node, ref) as T;
   };

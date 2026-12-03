@@ -11,7 +11,9 @@ class AuthUnit(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.now = 1000.0
-        self.auth = Auth(self.dir / "users.json", clock=lambda: self.now)
+        from unittest.mock import patch
+        with patch.dict(os.environ, {f"HDT_{role.upper()}_PASSWORD": f"{role}-fixture" for role in ("analyst","clinician","viewer")}):
+            self.auth = Auth(self.dir / "users.json", clock=lambda: self.now)
 
     def test_first_run_creates_accounts_for_all_roles(self):
         creds = self.auth.initial_credentials

@@ -5,6 +5,12 @@ __pycache__
 **/node_modules
 lovable_src/hdt-ui/.output
 lovable_src/hdt-ui/.wrangler
+runtime/
+*.zip
+policies/*.md
+!policies/README.md
+.env.*
+!.env.example
 runtime/*.sqlite*
 runtime/*.json
 runtime/*.jsonl

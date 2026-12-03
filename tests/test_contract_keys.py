@@ -41,7 +41,7 @@ class UiResponseContract(unittest.TestCase):
         self.server = A.make_server(ROOT / "data", 0, runtime=base / "runtime", policy_dir=base / "policies")
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        self.server.RequestHandlerClass.app.auth.create_user("contract-manager", "contract-pass-1", "operations_manager")
+        self.server.RequestHandlerClass.app.auth.create_user("manager", "contract-pass-1", "operations_manager")
         self.token = None
 
     def tearDown(self):
@@ -67,7 +67,7 @@ class UiResponseContract(unittest.TestCase):
             self.assertTrue(has_path(response, key), f"{method} {endpoint} missing UI-read key {key}: {response}")
 
     def test_all_ui_endpoints_return_documented_keys(self):
-        status, login = self.call("POST", "/api/login", {"username": "contract-manager", "password": "contract-pass-1"})
+        status, login = self.call("POST", "/api/login", {"username": "manager", "password": "contract-pass-1"})
         self.assertEqual(status, 200)
         self.assert_contract("POST", "/api/login", login)
         self.token = login["token"]
@@ -122,7 +122,7 @@ class UiResponseContract(unittest.TestCase):
                 self.assert_contract("POST", f"/api/decisions/<id>/{suffix}", result)
             else:
                 self.assertIn("error", result)
-        code, result = self.call("POST", "/api/rollback", {"note": "contract"})
+        code, result = self.call("POST", "/api/rollback", {"decision_id": decision["id"], "note": "contract"})
         if code == 200:
             self.assert_contract("POST", "/api/rollback", result)
         else:

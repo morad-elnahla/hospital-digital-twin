@@ -135,6 +135,33 @@ class AssistantTests(unittest.TestCase):
         self.assertIn("reason", failures[0]["detail"])
         self.assertIn("claim", failures[0]["detail"])
 
+    def test_operational_summary_survives_auth_and_empty_output(self):
+        question = "طمني على المستشفى، في حاجة محتاجة تدخلي؟"
+        for failure in ("auth", "malformed"):
+            async def provider(system, user):
+                if failure=="auth":
+                    raise llm.LLMError("auth")
+                return '{"sentences":[]}'
+            with mock.patch.dict(os.environ, {"GROQ_API_KEY":"fixture"}), mock.patch.object(llm,"completion",return_value=provider):
+                answer=self.ask(question,"ar")
+            self.assertEqual((answer["mode"],answer["intent"]),("llm_fallback","hospital_summary"))
+            self.assertIn("3/12",answer["answer"])
+            self.assertNotIn("JSON",answer["answer"])
+            self.assertNotIn("القرارات المحفوظة",answer["answer"])
+
+    def test_malformed_reply_can_recover_with_grounded_json(self):
+        responses=[]
+        async def provider(system, user):
+            responses.append(system)
+            if len(responses)==1:
+                return "invalid"
+            fact=json.loads(user)["evidence"][0]
+            return json.dumps({"sentences":[{"text":fact["text"],"evidence":[fact["id"]]}]})
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY":"fixture"}), mock.patch.object(llm,"completion",return_value=provider):
+            answer=self.ask("What is the ER occupancy now?")
+        self.assertEqual((answer["mode"],len(responses)),("llm",2))
+        self.assertIn("3 of 12",answer["answer"])
+
     def test_detailed_validator_identifies_each_failed_claim_and_reason(self):
         from hospital_agents.explain import validate_structured_detailed
         accepted, failures = validate_structured_detailed(

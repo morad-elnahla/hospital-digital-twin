@@ -1,7 +1,10 @@
 {
+  "dataset_sha256": "d6d12d1ee0fc149e885b31bfbcdf1b7b0ab000854b5870eef7dea141464e1fb5",
+  "data_version": "csv-snapshot-2026-11-09",
+  "validator_sha256": "07ac127c17d5d9d189339a515e8750e47b680ee68b59894c158f32e781318dfc",
   "report_type": "SQLite-backed synthetic data validation",
-  "generated_on": "2026-11-09",
-  "source": "C:\\Users\\2m\\Desktop\\hospital_digital_twin\\runtime\\hdt.sqlite",
+  "generated_on": "2026-12-03T19:12:25.549863+00:00",
+  "source": "runtime/hdt.sqlite",
   "table_count": 42,
   "visit_count": 44035,
   "bed_stay_count": 47181,
@@ -88,9 +91,9 @@
     },
     {
       "name": "Days with unusual staff coverage",
-      "value": 11,
-      "status": "warn",
-      "detail": "Shifts per day vs median 81: 2025-05-03 has 34, 2025-05-10 has 37, 2025-05-16 has 39, 2025-05-17 has 34, 2025-05-23 has 40, 2025-10-11 has 40"
+      "value": 0,
+      "status": "pass",
+      "detail": "Historical weekday comparison: "
     },
     {
       "name": "Days without any nurse shift",
@@ -112,16 +115,12 @@
     }
   ],
   "summary": {
-    "pass": 7,
-    "warn": 2
+    "pass": 8,
+    "warn": 1,
+    "fail": 0
   },
   "unresolved_quality_checks": [],
   "warnings": [
-    {
-      "check": "Days with unusual staff coverage",
-      "value": 11,
-      "detail": "Shifts per day vs median 81: 2025-05-03 has 34, 2025-05-10 has 37, 2025-05-16 has 39, 2025-05-17 has 34, 2025-05-23 has 40, 2025-10-11 has 40"
-    },
     {
       "check": "Approved policies",
       "value": 0,
@@ -130,7 +129,7 @@
   ],
   "evidence": {
     "confirmed_computation": {
-      "source": "C:\\Users\\2m\\Desktop\\hospital_digital_twin\\runtime\\hdt.sqlite",
+      "source": "runtime/hdt.sqlite",
       "method": "read-only checks over loaded source rows"
     },
     "model_estimate": [],

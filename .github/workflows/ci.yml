@@ -1,22 +1,57 @@
-name: CI
-on:
-  push:
-  pull_request:
-
+name: Release verification
+on: [push, pull_request]
 jobs:
-  tests:
+  release:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
+    env:
+      HDT_REQUIRE_CHROMIUM: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
-          cache: pip
-      - run: python -m pip install -r requirements.txt pytest
-      - name: Build database
-        run: python -m db.generate_schema && python -m db.build_db && python -m db.evaluate_forecasts && python -m db.validate_data
-      - name: Run Python files in separate processes
-        run: python scripts/run_tests.py
-      - name: Contract keys
-        run: python -m pytest tests/test_contract_keys.py -q
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install pip-audit && python -m pip_audit -r requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - working-directory: lovable_src/hdt-ui
+        run: |
+          npm ci
+          npm audit --audit-level=high
+          npm run lint
+          npx --no-install tsc --noEmit
+          npm test
+          npm run build
+          node scripts/package_app_py.mjs ../../ui
+      - run: python -m db.build_db && python -m db.evaluate_forecasts && python -m db.validate_data
+      - run: python -m pytest tests --ignore=tests/test_browser.py -q
+      - run: python -m pytest tests/test_browser.py -q
+      - run: python scripts/package_release.py
+
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      database:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      HDT_QA_POSTGRES_URL: postgresql://postgres@127.0.0.1:5432/postgres
+      HDT_REQUIRE_CHROMIUM: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/prepare_pg_qa.py
+      - run: python scripts/verify_postgres.py
+      - run: python -m pytest tests/test_browser.py -q

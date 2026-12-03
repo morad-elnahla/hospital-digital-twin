@@ -87,6 +87,8 @@ CATALOG: dict[str, tuple[str, str]] = {
                  "ذروة الطلب المتوقع لـ {pool} هي {demand:.1f}؛ عند نسبة استخدام مستهدفة {target:g} يلزم {required} والإجمالي الحالي {total}"),
     "reb.cover": ("deficit {deficit}, covered {covered}, unmet {unmet}",
                   "العجز {deficit}، المغطى {covered}، غير المغطى {unmet}"),
+    "reb.nurse_and_donor": ("{unit}: {nurses} on-shift {nurses:nurse/nurses} × {ratio:g} allow {max_beds} {max_beds:bed/beds}, leaving room for +{headroom}. Donor occupancy and forecast reserves limit the transfer to +{covered}.",
+                             "{unit}: عدد الممرضين {nurses} × {ratio:g} يسمح بسعة {max_beds}، أي زيادة {headroom}. بعد حماية الإشغال والطلب المتوقع في القسم المانح، المتاح للنقل {covered} فقط."),
     "reb.nurse_cap": ("nursing limit: {nurses} {nurses:nurse/nurses} on shift at {ratio:g} {ratio:patient/patients} per nurse can staff at most {max_beds} {max_beds:bed/beds} in {unit}; "
                       "the move was sized to +{covered} instead of +{wanted}",
                       "حد التمريض: {nurses} ممرض/ة في الوردية بنسبة {ratio:g} مريض لكل ممرض يدعمون {max_beds} سرير كحد أقصى في {unit}؛ "
@@ -147,7 +149,7 @@ CATALOG: dict[str, tuple[str, str]] = {
     "slot.moved_twice": ("booking {booking} moved by several proposals", "الحجز {booking} مطلوب نقله بأكثر من اقتراح"),
     "nurse.unverifiable": ("{unit}: nurse-ratio policy or pools unavailable; change is unverifiable",
                            "{unit}: سياسة نسبة التمريض أو المجمّعات غير متاحة؛ لا يمكن التحقق من التغيير"),
-    "nurse.exceeds": ("{unit}: {beds} {beds:bed/beds} / {nurses} {nurses:nurse/nurses} exceeds {limit:g} {limit:patient/patients} per nurse (policy {source}); "
+    "nurse.exceeds": ("{unit}: at proposed full capacity {beds} {beds:bed/beds} / {nurses} {nurses:nurse/nurses} exceeds {limit:g} {limit:patient/patients} per nurse (policy {source}); "
                       "{beds} {beds:bed/beds} {beds:needs/need} at least {required} {required:nurse/nurses}, {nurses} on shift (supports {supported} {supported:bed/beds})",
                       "{unit}: {beds} سرير لكل {nurses} ممرض يتجاوز {limit:g} مريض لكل ممرض (السياسة {source})؛ "
                       "يلزم {required} ممرض على الأقل لـ {beds} سرير والمتاح {nurses} في الوردية (يدعمون {supported} سرير)"),
@@ -172,9 +174,11 @@ CATALOG: dict[str, tuple[str, str]] = {
                    "and would be {unmet_assumed} only if that assumption holds",
                    "{pool}: يُفترض أن التأجيلات المقبولة تخفف {relief:g} سرير من الطلب؛ العجز المؤكد يبقى {unmet}، "
                    "ويصبح {unmet_assumed} فقط إذا صح هذا الافتراض"),
-    "warn.baseline_ratio": ("{unit}: {beds} {beds:bed/beds} / {nurses} {nurses:nurse/nurses} = {observed_ratio} {observed_ratio:patient/patients} per nurse, above the unapproved {limit:g}:1 template ratio "
+    "warn.operational_ratio": ("{unit}: {occupied} occupied ({actual_ratio} per nurse); at full capacity {beds} {beds:bed/beds} / {nurses} {nurses:nurse/nurses} exceeds the approved operational limit of {limit:g} {limit:bed/beds} per nurse.",
+                               "{unit}: المشغول {occupied} ({actual_ratio} لكل ممرض)؛ عند امتلاء السعة عدد الأسرة {beds} وعدد الممرضين {nurses}، بما يتجاوز الحد التشغيلي المعتمد البالغ {limit:g} سريرًا لكل ممرض."),
+    "warn.baseline_ratio": ("{unit}: {occupied} occupied ({actual_ratio} per nurse); at full capacity {beds} {beds:bed/beds} / {nurses} {nurses:nurse/nurses} = {observed_ratio} {observed_ratio:bed/beds} per nurse, above the unapproved {limit:g}:1 template ratio "
                             "(2:1 ICU / 3:1 ward; neither template is approved)",
-                            "{unit}: {beds} سرير / {nurses} ممرض = {observed_ratio} مريض لكل ممرض، أعلى من النسبة النموذجية غير المعتمدة {limit:g}:1 "
+                            "{unit}: المشغول {occupied} ({actual_ratio} لكل ممرض)؛ عند امتلاء السعة {beds} سرير / {nurses} ممرض = {observed_ratio} سرير لكل ممرض، أعلى من النسبة النموذجية غير المعتمدة {limit:g}:1 "
                             "(2:1 للعناية المركزة / 3:1 للقسم الداخلي؛ ولا واحدة منهما معتمدة)"),
     "none.reason.no_proposals": ("No agent proposed an action: there is no forecast shortfall to cover.",
                                  "لم يقترح أي وكيل إجراءً: لا يوجد عجز متوقع يحتاج إلى تغطية."),
@@ -185,17 +189,18 @@ CATALOG: dict[str, tuple[str, str]] = {
     "decision.escalation": ("Unresolved shortfall {beds} {beds:bed/beds}: no verified action can cover it; manager escalation is needed.",
                              "عجز متبقٍ {beds} سرير: لا يغطيه أي إجراء متحقق منه؛ يلزم تصعيده إلى المدير."),
     "stale.sandbox": ("the sandbox changed after this decision was computed", "تغيّرت بيئة الاختبار بعد حساب هذا القرار"),
+    "transfer.selected": ("Manager selected a transfer of {n} {n:bed/beds}.", "اختار المدير نقل {n} من الأسرّة."),
     "stale.policy": ("a policy changed after this decision was computed", "تغيّرت سياسة بعد حساب هذا القرار"),
     # ───────── what-if page ─────────
     "sim.cost_note": ("Rate arithmetic from cost_rates: converted beds x the destination/source unit's daily bed rate. "
                       "Assumes every converted bed is staffed. It is a calculation, not a simulation, and it excludes postponed procedures.",
                       "حساب بسيط من أسعار التكلفة: الأسرّة المنقولة × السعر اليومي للسرير في الوحدة المستقبِلة/المانحة. "
                       "يفترض أن كل سرير منقول مجهّز بالطاقم. هو حساب وليس محاكاة، ولا يشمل العمليات المؤجلة."),
-    "sim.na_wait": ("No simulation engine is connected. The pack's stored ER queue results are not tied to these actions.",
-                    "لا يوجد محرك محاكاة متصل. نتائج طابور الطوارئ المخزنة في البيانات غير مرتبطة بهذه الإجراءات."),
-    "sim.na_revenue": ("Needs a simulator to value each action; none is connected.", "يحتاج إلى محاكي لتقدير قيمة كل إجراء؛ ولا يوجد محاكي متصل."),
+    "sim.na_wait": ("Provider waiting time requires a calibrated triage and clinician service model. ER bed-access estimates are reported separately when supported.",
+                    "انتظار الطبيب يحتاج نموذجًا معايرًا للفرز وخدمة الأطباء. يظهر تقدير انتظار سرير الطوارئ منفصلًا عند توافره."),
+    "sim.na_revenue": ("No validated relationship links this capacity change to realized revenue.", "لا تتوفر علاقة مُتحقق منها تربط تغيير السعة بالإيراد المحقق."),
     "sim.na_overtime": ("No staffing demand forecast exists in the data pack.", "لا يوجد توقع لطلب الطاقم في البيانات."),
-    "sim.m_wait": ("Waiting time change", "تغيّر زمن الانتظار"),
+    "sim.m_wait": ("Time to see a clinician", "زمن انتظار مقابلة الطبيب"),
     "sim.m_revenue": ("Revenue at risk change", "تغيّر الإيراد المعرّض للخطر"),
     "sim.m_overtime": ("Overtime change", "تغيّر العمل الإضافي"),
     "sim.m_relief": ("Effect of postponed procedures on the deficit", "أثر العمليات المؤجلة على العجز"),

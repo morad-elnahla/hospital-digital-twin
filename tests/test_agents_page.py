@@ -17,19 +17,20 @@ class AgentsPageIsReachable(unittest.TestCase):
         cls.bundle = "\n".join(p.read_text(encoding="utf-8") for p in cls.assets)
 
     def test_sidebar_has_the_agents_entry(self):
-        self.assertIn('{ to: "/agents", key: "nav_agents"', (SOURCE / "components" / "hdt" / "shell.tsx").read_text(encoding="utf-8"))
+        self.assertIn('{ to: "/simulator", key: "nav_simulator"', (SOURCE / "components" / "hdt" / "shell.tsx").read_text(encoding="utf-8"))
 
     def test_route_is_registered_in_the_route_tree(self):
         self.assertIn('createFileRoute("/agents")', self.source)
         self.assertIn("/agents", self.bundle)
 
     def test_the_lazy_chunk_exists_is_imported_and_is_preloadable(self):
-        self.assertTrue(any("agents" in p.name.lower() for p in self.assets), "agents route chunk missing from source build")
+        self.assertTrue(any("simulator" in p.name.lower() for p in self.assets), "agents route chunk missing from source build")
 
     def test_the_page_runs_the_agents_through_the_decision_endpoint(self):
-        self.assertIn("/api/run", self.source)
-        for key in ("nav_agents", "agents_sub", "run_agents", "run_prompt"):
-            self.assertIn(key, self.source)
+        self.assertIn('to: "/simulator"', self.source)
+        workflow = (SOURCE / "routes/simulator.tsx").read_text(encoding="utf-8")
+        for endpoint in ("/api/run", "/api/simulate"):
+            self.assertIn(endpoint, workflow)
         self.assertIn("/api/run", self.bundle)
 
 

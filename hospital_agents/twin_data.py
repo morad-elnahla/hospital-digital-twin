@@ -34,6 +34,7 @@ import dataclasses
 import re
 import sqlite3
 import statistics
+from functools import cached_property
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import closing
@@ -144,7 +145,7 @@ class _SqliteTables(Mapping[str, _SqliteTable]):
         self._overrides = {}
         with closing(sqlite3.connect(str(path))) as conn:
             self._types = {}
-            names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != 'hdt_metadata'")]
+            names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'hdt_*'")]
             for table in names:
                 self._types[table] = {r[1]: (r[2] or "").upper() for r in conn.execute(f'PRAGMA table_info("{table}")')}
         self._tables = {name: _SqliteTable(path, name, self._types[name]) for name in names}
@@ -165,13 +166,16 @@ class _SqliteTables(Mapping[str, _SqliteTable]):
 
 
 class TwinData:
-    def __init__(self, data_dir: str | Path, prefer_sqlite: bool = True) -> None:
+    def __init__(self, data_dir: str | Path, prefer_sqlite: bool = True, *, tables=None) -> None:
         d = Path(data_dir)
         if d.is_file() and d.suffix in {".sqlite", ".db"}:
             db_path = d
         else:
             db_path = d.parent / "runtime" / "hdt.sqlite"
-        if prefer_sqlite and db_path.exists():
+        if tables is not None:
+            t = tables
+            self.storage_backend = 'postgresql'
+        elif prefer_sqlite and db_path.exists():
             t = _SqliteTables(db_path)
             self.storage_backend = "sqlite"
         else:
@@ -242,7 +246,7 @@ class TwinData:
                     out[f"{unit}:{kind}"] = Pool(f"{unit}:{kind}", on_shift[(unit, kind)], 0)
         return out
 
-    @property
+    @cached_property
     def calendar_end(self) -> datetime:
         """Exclusive end of the known booking calendar: midnight after the last day of the pack."""
         planned_dates = (
@@ -279,10 +283,20 @@ class TwinData:
                 r["appointment_id"], key,
                 Urgency.NON_URGENT if r["appointment_type"] == "FOLLOW_UP" else Urgency.URGENT,
                 None, False, dur))
+        # Restrict each hour's roster lookup to eligible shifts on that date.
+        clinic_shifts = defaultdict(list)
+        for start, end, staff, status in self.shifts:
+            if end.date() < as_of.date() or status == "ABSENT" or self.staff_role.get(staff) != (clinic, "DOCTOR"):
+                continue
+            day = start.date()
+            while day <= end.date():
+                clinic_shifts[day].append((start, end, staff))
+                day += timedelta(days=1)
+        operating_rooms = tuple(self.t["operating_rooms"])
         slots = []
         for day in days:
             midnight = datetime.combine(day, time.min)
-            for r in self.t["operating_rooms"]:
+            for r in operating_rooms:
                 if r["is_active"] == "True":
                     key = SlotKey("OR", r["or_id"], midnight)
                     availability = self.or_availability.get((day.isoformat(), r["or_id"]))
@@ -314,9 +328,8 @@ class TwinData:
                 if clinic:
                     key = SlotKey("CLINIC", clinic, midnight + timedelta(hours=h))
                     slot_end = key.start + timedelta(hours=1)
-                    on_slot = {staff for start, end, staff, status in self.shifts
-                               if start <= key.start and end >= slot_end and status != "ABSENT"
-                               and self.staff_role.get(staff) == (clinic, "DOCTOR")}
+                    on_slot = {staff for start, end, staff in clinic_shifts[day]
+                               if start <= key.start and end >= slot_end}
                     slots.append(Slot(key, slot_end, len(on_slot) * 60, booked[key]))
         return tuple(slots), tuple(sorted(bookings, key=lambda b: b.id))
 
@@ -343,13 +356,16 @@ class TwinData:
 
     def forecast(self, as_of: datetime, scenario: Scenario = Scenario()) -> Forecast:
         from .forecasting import build
-        analyzed = build(self, as_of)
+        analyzed = build(self, as_of, scenario.horizon)
         series = {}
         for unit in ("ER", "ICU", "WARD"):
             result = analyzed.get(f"{unit}:occupancy")
             if not result or not result["beats_baseline"]:
                 continue
             k = scenario.demand_multiplier if unit == scenario.unit else 1.0
+            for intervention in scenario.interventions:
+                if intervention["type"] == "demand_change" and intervention["unit"] == unit:
+                    k *= intervention["x"]
             n = self.beds_total[unit]
             points = tuple(ForecastPoint(_dt(p["date"] + "T08:00:00"), p["predicted"] * n * k)
                            for p in result["points"])

@@ -88,7 +88,7 @@ _T = {
         "head": "Decision {id}: {n} {noun} recommended, {r} rejected.", "bottleneck": "Critical bottleneck: {b}.",
         "none": "No critical bottleneck was found.", "demand": "Expected demand is {p}% compared with now.",
         "unmet": "Still unmet after the accepted actions: {list}.", "wait": "Simulation estimates {m:g} {unit} of waiting saved.",
-        "nowait": "The waiting-time effect is unavailable because no simulation engine is connected.",
+        "nowait": "The waiting-time effect is unavailable for these actions.",
         "conf": "Confidence {c:.2f}.", "noconf": "Confidence is unavailable (missing forecast confidence or unverified impact).",
         "approval": "Requires human approval before any execution.",
         "relief": "Postponements are assumed to relieve {relief:g} {unit} of demand in {pool}; this is an assumption, not a simulation, and it is not counted in the unmet figure.",
@@ -97,7 +97,7 @@ _T = {
         "head": "القرار {id}: {n} إجراء مقترح و{r} مرفوض.", "bottleneck": "نقطة الاختناق الحرجة: {b}.",
         "none": "لم يتم العثور على نقطة اختناق حرجة.", "demand": "الطلب المتوقع {p}٪ مقارنة بالآن.",
         "unmet": "ما زال غير مغطى بعد الإجراءات المقبولة: {list}.", "wait": "تقدّر المحاكاة توفير {m:g} دقيقة انتظار.",
-        "nowait": "أثر زمن الانتظار غير متاح لعدم وجود محرك محاكاة متصل.",
+        "nowait": "لا يتوفر تقدير مدعوم لزمن الانتظار لهذه الإجراءات.",
         "conf": "درجة الثقة {c:.2f}.", "noconf": "درجة الثقة غير متاحة (لا توجد ثقة للتوقع أو الأثر غير مُتحقق منه).",
         "approval": "يتطلب اعتماد بشري قبل أي تنفيذ.",
         "relief": "يُفترض أن التأجيلات تخفف {relief:g} سرير من الطلب في {pool}؛ هذا افتراض وليس محاكاة ولا يدخل في رقم غير المغطى.",
@@ -122,6 +122,10 @@ def build_evidence(facts: Mapping[str, Any], language: str) -> dict[str, str]:
     if relief:
         pool, beds = next(iter(sorted(relief.items())))
         ev["E6b"] = t["relief"].format(relief=beds, pool=pool, unit="bed" if beds == 1 else "beds")
+    if facts.get("waiting_minutes_saved") is not None and facts["waiting_minutes_saved"] < 0:
+        value = -facts["waiting_minutes_saved"]
+        ev["E5"] = (f"The exploratory ER bed replay estimates {value:g} additional minutes per visit." if language == "en"
+                    else f"تقدّر محاكاة سرير الطوارئ الاستكشافية زيادة {value:g} دقيقة لكل زيارة.")
     return ev
 
 

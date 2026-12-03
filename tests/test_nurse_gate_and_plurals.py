@@ -107,7 +107,7 @@ class ReportedScenarioEndToEnd(unittest.TestCase):
         pol.mkdir()
         for unit, v in (("ICU", 2), ("WARD", 3)):
             (pol / f"p-{unit}.md").write_text(
-                f"---\nid: p-{unit}\nsource: test\nkey: nurse.max_patients_per_nurse\nunit: {unit}\nvalue: {v}\n---\ntest\n",
+                f"---\nid: p-{unit}\nsource: test\napproved: true\nkey: nurse.max_patients_per_nurse\nunit: {unit}\nvalue: {v}\n---\ntest\n",
                 encoding="utf-8")
         self.app = App(DATA, tmp / "rt", pol)
 
@@ -180,8 +180,8 @@ class PluralAgreement(unittest.TestCase):
         self.assertIn("has 1 free minute of 60", Msg("or.verified_slot", room="OR-1", day="d", free=1, capacity=60, until="u"))
         cap = Msg("reb.nurse_cap", unit="ICU", nurses=1, ratio=1.0, max_beds=1, covered=1, wanted=3)
         self.assertIn("1 nurse on shift at 1 patient per nurse can staff at most 1 bed in ICU", cap)
-        base = Msg("warn.baseline_ratio", unit="ICU", beds=12, nurses=1, observed_ratio=12, limit=2.0)
-        self.assertIn("12 beds / 1 nurse = 12 patients per nurse, above the unapproved 2:1 template ratio", base)
+        base = Msg("warn.baseline_ratio", unit="ICU", occupied=9, actual_ratio=9, beds=12, nurses=1, observed_ratio=12, limit=2.0)
+        self.assertIn("12 beds / 1 nurse = 12 beds per nurse, above the unapproved 2:1 template ratio", base)
         self.assertIn("2:1 ICU / 3:1 ward; neither template is approved", base)
         base_ar = base.render("ar")
         self.assertIn("النسبة النموذجية غير المعتمدة", base_ar)

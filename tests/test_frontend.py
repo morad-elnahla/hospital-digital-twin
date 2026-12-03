@@ -35,8 +35,8 @@ class Dashboard(unittest.TestCase):
         cls.srv = A.make_server(ROOT / "data", 0, runtime=cls.tmp / "rt", policy_dir=cls.tmp / "pol")
         cls.port = cls.srv.server_address[1]
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
-        A.Handler.app.auth.create_user("mgr", "dashboard-pw-1", "operations_manager")
-        cls.token = api(cls.port, "/api/login", {"username": "mgr", "password": "dashboard-pw-1"})["token"]
+        A.Handler.app.auth.create_user("manager", "dashboard-pw-1", "operations_manager")
+        cls.token = api(cls.port, "/api/login", {"username": "manager", "password": "dashboard-pw-1"})["token"]
         for u in ("ICU", "WARD"):
             api(cls.port, "/api/policies", {"unit": u, "value": 40}, cls.token)
 
@@ -87,8 +87,8 @@ class Dashboard(unittest.TestCase):
         self.assertIn('data-testid="decision-escalation"', decision_view)
         self.assertNotIn("{JSON.stringify(", simulator)
         agents = (ROOT / "lovable_src/hdt-ui/src/routes/agents.tsx").read_text(encoding="utf-8")
-        self.assertIn("d.scenario_core", agents)
-        self.assertIn("unrelated_suggestions", agents)
+        self.assertIn('to: "/simulator"', agents)
+        self.assertIn("unrelated_suggestions", simulator)
         copy = (ROOT / "lovable_src/hdt-ui/src/lib/i18n-source.ts").read_text(encoding="utf-8")
         self.assertNotIn("large multipliers are needed to create a bottleneck", copy)
         self.assertNotIn("نحتاج معاملات كبيرة لخلق اختناق", copy)

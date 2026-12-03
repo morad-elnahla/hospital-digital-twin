@@ -19,7 +19,7 @@ def test_clinic_scheduling_demo_decision_approves_and_rolls_back_verified_moves(
         approved = app.approve(decision["id"], {"note": "Local demo approval"}, manager)
         assert approved["status"] == "APPLIED"
         assert app.sandbox()["applied"]
-        rolled_back = app.rollback({"note": "Local demo rollback"}, manager)
+        rolled_back = app.rollback({"decision_id": decision["id"], "note": "Local demo rollback"}, manager)
         assert rolled_back["status"] == "ROLLED_BACK"
         assert app.sandbox()["applied"] == []
     finally:

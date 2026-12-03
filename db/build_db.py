@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from db.compatibility import stamp
 from db.generate_schema import DATA, FOREIGN_KEYS, PRIMARY_KEYS, ROOT, SCHEMA
 
 NULLS = {"", "nan", "null", "none"}
@@ -54,6 +55,8 @@ def _value(value: str | None, kind: str):
 def build(data_dir: Path = DATA, db_path: Path | None = None, schema_path: Path = SCHEMA) -> dict:
     data_dir, schema_path = Path(data_dir), Path(schema_path)
     target = Path(db_path) if db_path else ROOT / "runtime" / "hdt.sqlite"
+    if target.exists():
+        raise FileExistsError("Refusing to replace existing database. Use an empty destination.")
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, temp_name = tempfile.mkstemp(prefix="hdt-", suffix=".sqlite.tmp", dir=target.parent)
     os.close(fd)
@@ -96,6 +99,7 @@ def build(data_dir: Path = DATA, db_path: Path | None = None, schema_path: Path 
                     ("source", "data/*.csv"),
                     ("table_count", str(len(counts))),
                 ])
+                stamp(conn, data_dir)
         finally:
             conn.close()
         check = sqlite3.connect(temp)
@@ -105,7 +109,8 @@ def build(data_dir: Path = DATA, db_path: Path | None = None, schema_path: Path 
                 raise RuntimeError(f"integrity_check: {integrity}")
         finally:
             check.close()
-        os.replace(temp, target)
+        os.link(temp, target)  # exclusive publication on the same filesystem
+        temp.unlink()
     except Exception:
         temp.unlink(missing_ok=True)
         raise

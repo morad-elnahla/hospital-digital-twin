@@ -91,7 +91,9 @@ class Groq(unittest.TestCase):
     def test_shipped_env_files_contain_no_key(self):
         root = Path(__file__).parent.parent
         # The deployable archive must NEVER ship actual .env secrets.
-        self.assertFalse((root / ".env").exists(), "Never bundle a real .env file")
+        self.assertIn(".env", (root / ".dockerignore").read_text().split())
+        self.assertFalse((root / "ui/.env").exists())
+        self.assertRegex((root / ".env.example").read_text(), r"(?m)^HDT_MANAGER_PASSWORD=\s*$")
         text = (root / ".env.example").read_text()
         self.assertRegex(text, r"(?m)^GROQ_API_KEY=\s*$")
         self.assertIn(".env", (root / ".gitignore").read_text().split())

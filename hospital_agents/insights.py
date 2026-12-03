@@ -5,6 +5,7 @@ table it came from and which period it covers so the UI can print the provenance
 Observed days are always the complete days *before* the replay moment.
 """
 from __future__ import annotations
+from hospital_agents.sql_backend import connect as sql_connect
 
 import json
 import statistics
@@ -122,7 +123,7 @@ def forecasts(td: TwinData, as_of: datetime) -> dict:
     return {"as_of": as_of.isoformat(), "method": "weekday_trend_seasonal_selected_or_weekday_mean", "calibrated": False,
             "intervals": "unavailable; no calibrated coverage evidence", "series": out,
             "evidence": {
-                "confirmed_computation": {"source": "runtime/hdt.sqlite forecast_evaluation",
+                "confirmed_computation": {"source": f"{td.storage_backend} forecast_evaluation",
                                           "method": "90-day rolling-origin; leads 1-7; MAE and WAPE against weekday mean"},
                 "model_estimate": {"source": "daily_metrics and nurse_coverage_shift_detail strictly before as_of",
                                    "method": "weekday effects + linear trend + annual/semi-annual seasonal terms, or weekday mean fallback"},
@@ -158,7 +159,14 @@ def capacity(td: TwinData, as_of: datetime) -> dict:
     # ER flow comes from the visits table
     since = (as_of.date() - timedelta(days=28)).isoformat()
     until = as_of.date().isoformat()
-    visits = [v for v in td.t["visits"] if since <= v["arrival_time"][:10] < until]
+    if getattr(td.t, "path", None):
+        import sqlite3
+        from contextlib import closing
+        with closing(sql_connect(td.t.path)) as db:
+            db.row_factory = sqlite3.Row
+            visits = db.execute("SELECT arrival_time, COALESCE(disposition, '') AS disposition, COALESCE(CAST(acuity_level AS TEXT), '') AS acuity_level FROM visits WHERE arrival_time >= ? AND arrival_time < ?", (since, until)).fetchall()
+    else:
+        visits = [v for v in td.t["visits"] if since <= v["arrival_time"][:10] < until]
     by_hour = Counter(_dt(v["arrival_time"]).hour for v in visits)
     n_days = max(1, (as_of.date() - _dt(max(since, td.first_day)).date()).days)
     dispositions = Counter(v["disposition"] for v in visits)
@@ -266,6 +274,26 @@ def _overlaps(intervals: dict[str, list[tuple[datetime, datetime]]]) -> int:
     return n
 
 
+def unusual_shift_days(days, counts):
+    """Compare against the previous eight occurrences of the same weekday."""
+    history = defaultdict(list)
+    odd = []
+    for day in sorted(days):
+        sample = history[datetime.fromisoformat(day).weekday()]
+        n = counts.get(day, 0)
+        if not n:
+            odd.append((day,n))
+        elif len(sample) >= 4:
+            center = statistics.median(sample)
+            mad = statistics.median(abs(x-center) for x in sample)
+            if abs(n-center) > max(4.5*1.4826*mad, center*.35):
+                odd.append((day,n))
+        if n:
+            sample.append(n)
+            del sample[:-8]
+    return odd
+
+
 def quality(td: TwinData, report_path: Path | None = None) -> dict:
     """Re-computes integrity checks from the CSVs instead of trusting validation_report.json."""
     t = td.t
@@ -305,10 +333,9 @@ def quality(td: TwinData, report_path: Path | None = None) -> dict:
     # staff coverage per day relative to the median day
     per_day = Counter(s[0].date().isoformat() for s in td.shifts)
     days = [d for d in td.metrics]
-    med = statistics.median(per_day.get(d, 0) for d in days)
-    odd = sorted((d, per_day.get(d, 0)) for d in days if per_day.get(d, 0) < 0.5 * med or per_day.get(d, 0) > 2 * med)
+    odd = unusual_shift_days(days, per_day)
     add("Days with unusual staff coverage", len(odd), not odd,
-        f"Shifts per day vs median {med:g}: " + ", ".join(f"{d} has {n}" for d, n in odd[:6]) if odd else f"Median {med:g} shifts per day", warn=True)
+        "Historical weekday comparison: " + ", ".join(f"{d}: {n}" for d,n in odd[:6]), warn=True)
     nurse_days = {}
     for unit in ("ER", "ICU", "WARD"):
         dep = td.dept_by_type[unit]
@@ -356,7 +383,21 @@ PRESSURE_METRIC = {"ER": ("avg_wait_minutes", 1, "min"), "ICU": ("occupancy_rate
                    "IMAGING": ("arrivals_count", 1, "patients"), "LAB": ("arrivals_count", 1, "patients")}
 
 
-def overview(td: TwinData, as_of: datetime) -> dict:
+def recent_runs(td, limit, offset):
+    path = getattr(td.t, "path", None)
+    if path:
+        from contextlib import closing
+        import sqlite3
+        with closing(sql_connect(path)) as db:
+            rows = db.execute("""SELECT simulation_id,scenario_name,scenario_type,notes FROM simulation_runs
+                              ORDER BY created_at DESC,simulation_id DESC LIMIT ? OFFSET ?""", (limit, offset))
+            return [dict(zip(("id","name","type","notes"), row)) for row in rows]
+    rows = sorted(td.t["simulation_runs"], key=lambda row: (row["created_at"],row["simulation_id"]), reverse=True)
+    return [{"id":r["simulation_id"], "name":r["scenario_name"], "type":r["scenario_type"], "notes":r["notes"]}
+            for r in rows[offset:offset+limit]]
+
+
+def overview(td: TwinData, as_of: datetime, limit=20, offset=0) -> dict:
     hist = _days(as_of, HISTORY_DAYS)
     col = lambda unit, c, k=1: _unit_history(td, unit, hist, c, k)
     total = lambda src, f: [round(sum(_num(r[f]) or 0 for r in src.get(d, {}).values()), 2) for d in hist]
@@ -412,8 +453,7 @@ def overview(td: TwinData, as_of: datetime) -> dict:
                         "windows": {"er": flow["window"], "or": orx["history_period"]}},
         "departments": departments, "pressure": pressure,
         "forecast_occupancy": {u: weekday_forecast(td, as_of, u, "occupancy_rate", 100) for u in ("ICU", "WARD")},
-        "pack_simulations": [{"id": r["simulation_id"], "name": r["scenario_name"], "type": r["scenario_type"],
-                              "results": json.loads(r["results_json"]), "notes": r["notes"]} for r in td.t["simulation_runs"]],
+        "pack_simulations": recent_runs(td, limit, offset) if limit else [],
     }
 
 
@@ -423,7 +463,7 @@ SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "info": 3}
 
 
 def build_alerts(td: TwinData, as_of: datetime, decision, nurse_policy_units: set[str], quality_report: dict,
-                 llm_configured: bool) -> list[dict]:
+                 llm_configured: bool, flow_ready: bool = False) -> list[dict]:
     """Alerts are facts derived from the agents' baseline run, the data and the system state (never from an LLM)."""
     out = []
 
@@ -459,11 +499,12 @@ def build_alerts(td: TwinData, as_of: datetime, decision, nurse_policy_units: se
             "في هذه اللحظة لا يظهر في جدول الورديات أي ممرض حاضر هناك. تعامل بحذر مع استنتاجات الطاقم.", {"units": no_nurses})
     odd = next((c for c in quality_report["checks"] if c["name"] == "Days with unusual staff coverage" and c["value"]), None)
     if odd:
-        add("coverage", "medium", "data", "system", f"{odd['value']} {plural(odd['value'], 'day has', 'days have')} unreliable staff coverage in the data", f"{odd['value']} أيام بتغطية طاقم غير موثوقة في البيانات",
-            odd["detail"], "جدول الورديات يتأرجح بين أيام شبه فارغة وأخرى ممتلئة جدًا.", {"days": odd["value"]})
-    add("no-simulation", "info", "system", "simulator", "No simulation engine connected", "لا يوجد محرك محاكاة متصل",
-        "Waiting time and revenue effects of a decision cannot be computed; they are shown as unavailable.",
-        "لا يمكن حساب أثر القرار على الانتظار والإيراد، ويُعرض على أنه غير متاح.", {})
+        add("coverage", "medium", "data", "system", f"{odd['value']} {plural(odd['value'], 'day has', 'days have')} unusual historical shift counts", f"{odd['value']} أيام تاريخية بعدد ورديات غير معتاد",
+            odd["detail"], "فحص تاريخي للحزمة كاملة. راجع سجل الورديات مقارنة بنفس يوم الأسبوع قبل الاستنتاج أن هناك نقصًا في الطاقم.", {"days": odd["value"]})
+    if not flow_ready:
+        add("no-simulation", "info", "system", "simulator", "ER flow replay unavailable at this time", "محاكاة تدفق أسرّة الطوارئ غير متاحة في هذا التاريخ",
+            "Three historical holdouts with enough prior ER bed stays are required. Choose a later time.",
+            "تلزم ثلاث فترات تحقق بتاريخ سابق كافٍ لحركة أسرّة الطوارئ. جرّب تاريخًا لاحقًا.", {})
     if not llm_configured:
         add("no-llm", "info", "system", "system", "LLM not configured", "النموذج اللغوي غير متصل",
             "Summaries use the deterministic template. Set GROQ_API_KEY to enable LLM wording.", "الملخصات تستخدم القالب المدمج. اضبط GROQ_API_KEY لتفعيل صياغة النموذج اللغوي.", {})

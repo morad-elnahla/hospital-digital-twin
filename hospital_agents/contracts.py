@@ -240,10 +240,11 @@ class ImpactEstimate:
     """Simulator-verified effect of a proposal (positive = improvement)."""
     run_id: str
     seed: int | None = None
-    continuity_gain: float = 0.0        # disrupted-care events avoided (cancellations, boarding...)
+    continuity_gain: float | None = 0.0        # disrupted-care events avoided (cancellations, boarding...)
     waiting_minutes_saved: float = 0.0
-    cost_saved_egp: float = 0.0
-    revenue_protected_egp: float = 0.0
+    cost_saved_egp: float | None = 0.0
+    revenue_protected_egp: float | None = 0.0
+    flow: dict | None = None
 
 
 @dataclass(frozen=True)
