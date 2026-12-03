@@ -12,7 +12,7 @@ Explore operational hospital data, run transparent what-if scenarios, and route 
   <img src="https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white" alt="Python 3.13">
   <img src="https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI">
   <img src="https://img.shields.io/badge/UI-React%20%2B%20TypeScript-3178C6?logo=typescript&logoColor=white" alt="React + TypeScript">
-  <img src="https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white" alt="SQLite">
+  <img src="https://img.shields.io/badge/Storage-Neon_PostgreSQL_%2F_SQLite-336791?logo=postgresql&logoColor=white" alt="Neon PostgreSQL and offline SQLite">
   <img src="https://img.shields.io/badge/Tests-Vitest%20%2B%20pytest-6E9F18?logo=vitest&logoColor=white" alt="Tests">
   <img src="https://img.shields.io/badge/i18n-EN%20%7C%20AR%20(RTL)-2EA44F" alt="Bilingual">
   <img src="https://img.shields.io/badge/Data-synthetic-orange" alt="Synthetic data">
@@ -21,9 +21,9 @@ Explore operational hospital data, run transparent what-if scenarios, and route 
 <table>
   <tr>
     <td align="center"><h3>42</h3>CSV-backed tables</td>
-    <td align="center"><h3>678,013</h3>synthetic rows</td>
+    <td align="center"><h3>678,013</h3>synthetic source rows</td>
     <td align="center"><h3>4</h3>server-enforced roles</td>
-    <td align="center"><h3>40</h3>passing UI tests</td>
+    <td align="center"><a href="https://github.com/morad-elnahla/hospital-digital-twin/actions/workflows/ci.yml"><img src="https://github.com/morad-elnahla/hospital-digital-twin/actions/workflows/ci.yml/badge.svg?branch=master" alt="Release verification on master"></a></td>
     <td align="center"><h3>EN · ع</h3>bilingual + RTL</td>
   </tr>
 </table>
@@ -61,6 +61,8 @@ Explore operational hospital data, run transparent what-if scenarios, and route 
 | 📊 **Operational views** | Overview, beds & capacity, staff, operating rooms, forecasts, alerts, decisions, and full audit history. |
 | 🤖 **Agent recommendations** | Every recommendation shows its evidence — and agents **abstain** when a demand baseline or validated model is missing. |
 | 🧪 **Scenario Lab** | Preview bounded interventions against an `as_of` snapshot, compare before/after values, inspect assumptions & warnings, save drafts for review. |
+| **Transfer comparison** | Compare holding capacity with each feasible transfer size. Inspect department waits, queues, shortages and uncertainty. Agents can withhold a recommendation when one department gains at another’s expense. A manager choosing such a transfer must acknowledge its risks before applying it in the Sandbox. |
+| **AI Assistant** | Ask about the active scenario, transfer alternatives, applied decisions or rollback in English or Arabic. The Assistant can explain a decision or preview demand. Applying a change requires the decision workflow. |
 | ✅ **Safe decision workflow** | `NO_ACTION` is kept separate from `ESCALATE`. Escalations show the residual and require a manager acknowledgement note — they can never be approved or applied. |
 | 🧰 **Sandbox** | Eligible approved actions can be applied and rolled back, with the full lifecycle recorded. |
 | 🌍 **Bilingual UI** | English and Arabic layouts with proper RTL behavior, from the maintained source in `lovable_src/`. |
@@ -94,7 +96,9 @@ The system prefers **saying "I don't know"** over a confident wrong answer.
 flowchart LR
     CSV[📁 CSV source pack] --> BUILD[🛠️ Schema + DB build]
     BUILD --> DB[(🗄️ SQLite · 42 tables)]
-    DB --> API[⚡ FastAPI service]
+    DB -->|Offline mode| API[⚡ FastAPI service]
+    DB -->|Verified snapshot migration| PG[(Neon PostgreSQL)]
+    PG -->|Pooled connection| API
     API --> UI[🖥️ React dashboard]
     UI --> SC[🧪 Scenario preview]
     SC --> DEC{⚖️ Decision / escalation}
@@ -116,12 +120,12 @@ flowchart LR
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Draft: Save scenario
-    Draft --> Approved: Manager approves
-    Draft --> Rejected: Manager rejects
-    Draft --> Escalated: ESCALATE
+    [*] --> Preview: Run scenario
+    Preview --> Pending: Create actionable decision
+    Preview --> Escalated: Create escalation
+    Pending --> Applied: Manager approves and applies in Sandbox
+    Pending --> Rejected: Manager rejects
     Escalated --> Acknowledged: Manager note (required)
-    Approved --> Applied: Sandbox apply
     Applied --> RolledBack: Rollback
     Rejected --> [*]
     Acknowledged --> [*]
@@ -149,19 +153,25 @@ Full route-by-role matrix: [`docs/ROLE_MATRIX.md`](docs/ROLE_MATRIX.md)
 
 ### Prerequisites
 
-- **Python 3.13** (recorded runtime: Windows)
-- **Node.js 24.21.0** (only to rebuild the dashboard)
+- **Python 3.13** for the API and database tools
+- **Node.js 24** for frontend development and tests. The API serves the included dashboard build.
 
 ### 1 · Backend & database (PowerShell)
 
 ```powershell
-py -3.13 -m pip install -r requirements.txt
-Copy-Item .env.example .env
-py -3.13 -m db.generate_schema
-py -3.13 -m db.build_db
-py -3.13 -m db.evaluate_forecasts
-py -3.13 -m db.validate_data
-py -3.13 app.py
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+For a fresh offline installation, set `HDT_MANAGER_PASSWORD` in `.env` to a unique password of at least eight characters and leave `DATABASE_URL` empty. Then build the synthetic replay database and sign in as `manager`.
+
+```powershell
+python -m db.build_db
+python -m db.evaluate_forecasts
+python -m db.validate_data
+python app.py
 ```
 
 | URL | What |
@@ -169,14 +179,11 @@ py -3.13 app.py
 | http://127.0.0.1:8000 | Dashboard |
 | http://127.0.0.1:8000/docs | Interactive API docs |
 
-> [!NOTE]
-> Set the manager password in the local .env before starting the server.
-
 ### 2 · Rebuild the dashboard (optional)
 
 ```powershell
 cd lovable_src\hdt-ui
-npm install
+npm ci
 npm test
 npm run build
 node scripts/package_app_py.mjs ..\..\ui
@@ -188,16 +195,17 @@ Restart the Python server to serve the rebuilt `ui/` assets.
 <summary>🐧 macOS / Linux equivalent</summary>
 
 ```bash
-python3.13 -m pip install -r requirements.txt
-cp .env.example .env
-python3.13 -m db.generate_schema
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+test -e .env || cp .env.example .env
+# Set HDT_MANAGER_PASSWORD in .env before the first launch.
 python3.13 -m db.build_db
 python3.13 -m db.evaluate_forecasts
 python3.13 -m db.validate_data
 python3.13 app.py
 ```
 
-> Not verified in the recorded environment.
 </details>
 
 ---
@@ -211,7 +219,11 @@ Local accounts are bootstrapped on first run. Configure them in an ignored `.env
 | Variable | Purpose |
 |---|---|
 | `HDT_*_PASSWORD` | Password per local role account |
-| Auxiliary role credentials | Created only when explicitly configured during first provisioning |
+| `DATABASE_URL` | Pooled, TLS-enabled Neon URL for a migrated database. Leave empty for offline SQLite. |
+| `HDT_REQUIRE_POSTGRES` | The Render blueprint sets this to `1` so a misconfigured service fails startup. |
+| `GROQ_API_KEY` | Optional server-side credential for Groq inference. Grounded local answers are available without it. |
+
+The [Render blueprint](render.yaml) installs the pinned Python dependencies, starts `python app.py`, serves the committed `ui/` assets and checks readiness at `/readyz`. Provision the database separately using the [Phase 2 migration guide](docs/operations/neon-phase2.md).
 
 > [!CAUTION]
 > Never commit `.env`.
@@ -220,22 +232,27 @@ Local accounts are bootstrapped on first run. Configure them in an ignored `.env
 
 ## 🧪 Testing
 
-For this release use [START_HERE.md](START_HERE.md) and the [current engineering audit](docs/acceptance/FINAL_ENGINEERING_AUDIT.md). Older test counts below are historical.
+[Release verification](https://github.com/morad-elnahla/hospital-digital-twin/actions/workflows/ci.yml) runs two jobs on Ubuntu. The release job checks dependencies, lint, TypeScript, Vitest, the UI build, data validation, backend tests, Chromium and packaging. The PostgreSQL job seeds a disposable PostgreSQL 17 service, verifies the migration-backed workflow and runs the Chromium suite against it.
+
+To run the suites locally, use a separate offline checkout, activate its Python environment and build its database as in Quick start. From the repository root in PowerShell:
 
 ```powershell
-# Backend — each tests/*.py runs in its own process (repo root)
-py -3.13 scripts/run_tests.py
+python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
+$env:HDT_REQUIRE_CHROMIUM = "1"
+python -m pytest tests --ignore=tests/test_browser.py -q
+python -m pytest tests/test_browser.py -q
 
-# Frontend — from lovable_src\hdt-ui
+Push-Location lovable_src/hdt-ui
+npm ci
+npm run lint
+npx --no-install tsc --noEmit
 npm test
+npm run build
+Pop-Location
 ```
 
-| Suite | Result |
-|---|---|
-| Backend (per-file) | ✅ Passed — `test_browser.py` skipped (no Playwright/Chromium), one legacy harness case skipped |
-| Frontend (Vitest) | ✅ **40 tests** across 6 files |
-| API contract keys | ✅ `tests/test_contract_keys.py` + `tests/contract_keys.json` |
-| Role enforcement | ✅ Real requests against OpenAPI-discovered routes |
+For PostgreSQL testing, use a fresh loopback cluster with `HDT_QA_POSTGRES_URL` and follow the seed, verification and Chromium steps in the [workflow](.github/workflows/ci.yml). Each workflow verification and browser suite creates its own database clone. See the [QA installation guide](START_HERE.md) for the isolated release runner.
 
 ---
 
@@ -260,14 +277,7 @@ npm test
 
 ## ⚠️ Verification & limits
 
-**✅ Verified:** per-file backend tests · 40 UI tests · API contract keys · role enforcement · Python 3.13 on Windows
-
-**❓ Not verified:**
-- Browser rendering
-- Docker build / run
-- GitHub Actions CI after the latest fixes
-- Python 3.12 behavior
-- Clinical validity
+The [workflow runs on master](https://github.com/morad-elnahla/hospital-digital-twin/actions/workflows/ci.yml?query=branch%3Amaster) report the checks for each revision. CI exercises Chromium on SQLite and PostgreSQL. A live Render deployment and clinical validation are outside those checks.
 
 > [!IMPORTANT]
 > All dataset values are **synthetic**. Reports, forecasts, and scenario outputs do not represent real hospital outcomes.
@@ -297,6 +307,8 @@ Phase history, per-file timings, remaining gaps, and resource/latency figures: [
 - 📊 لوحات للأسرّة، الطاقم، غرف العمليات، التنبؤات، التنبيهات والقرارات.
 - 🤖 وكلاء يعرضون الأدلة ويمتنعون عن التوصية عند غياب نموذج موثوق.
 - 🧪 مختبر سيناريوهات بمقارنة قبل/بعد وحفظ مسودات.
+- عند مراجعة نقل الأسرّة، يعرض النظام أثر كل بديل على الانتظار والطوابير والعجز في القسمين. إذا تحسّن القسم الداخلي وزاد انتظار الطوارئ، يظهر التعارض للمدير وقد يمتنع الوكلاء عن التوصية.
+- يستخدم التشغيل المحلي دون اتصال قاعدة SQLite. يستخدم إعداد Render قاعدة Neon PostgreSQL بعد ترحيل البيانات، ويعمل المساعد بإجابات محلية عند غياب مفتاح Groq.
 - 🔐 أربعة أدوار تُفرض صلاحياتها من الخادم.
 - 🌍 واجهة بالعربية والإنجليزية مع دعم كامل لاتجاه RTL.
 
