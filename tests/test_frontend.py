@@ -62,6 +62,15 @@ class Dashboard(unittest.TestCase):
         with urllib.request.urlopen(base + "/") as r:
             html = r.read().decode("utf-8")
         self.assertIn("/ui/assets/", html)
+        self.assertIn('href="/ui/hospital-twin.svg"', html)
+        self.assertIn('href="/ui/favicon.ico"', html)
+        for icon, mime in (("hospital-twin.svg", "image/svg+xml"), ("favicon.ico", "image/x-icon")):
+            original = (ROOT / "lovable_src/hdt-ui/public" / icon).read_bytes()
+            with urllib.request.urlopen(base + "/ui/" + icon) as r:
+                self.assertEqual(r.headers.get_content_type(), mime)
+                self.assertEqual(r.read(), original)
+        with urllib.request.urlopen(base + "/favicon.ico") as r:
+            self.assertEqual(r.read(), (ROOT / "ui/favicon.ico").read_bytes())
         assets = set(re.findall(r'(?:src|href)="(/ui/[^"]+)"', html))
         self.assertGreaterEqual(len(assets), 8)
         for asset in sorted(assets):

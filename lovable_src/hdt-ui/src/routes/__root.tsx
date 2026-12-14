@@ -27,6 +27,8 @@ import { AppProvider } from "@/lib/app-state";
 import { AppShell } from "@/components/hdt/shell";
 import { Toaster } from "@/components/ui/sonner";
 
+const iconBase = import.meta.env.VITE_HDT_DIRECT === "1" ? "/ui" : "";
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-[60vh] items-center justify-center px-4">
@@ -99,7 +101,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: `${iconBase}/favicon.ico`, type: "image/x-icon" },
+      { rel: "icon", href: `${iconBase}/hospital-twin.svg`, type: "image/svg+xml", sizes: "any" },
     ],
   }),
   shellComponent: RootShell,

@@ -38,7 +38,9 @@ try {
   await cp(path.join(root, ".output", "public", "assets"), path.join(stage, "assets"), {
     recursive: true,
   });
-  await cp(path.join(root, "public", "favicon.ico"), path.join(stage, "favicon.ico"));
+  for (const icon of ["favicon.ico", "hospital-twin.svg"]) {
+    await cp(path.join(root, "public", icon), path.join(stage, icon));
+  }
   let html = rendered.replaceAll('"/assets/', '"/ui/assets/');
   let inlineIndex = 0;
   html = html.replace(/<script([^>]*)>([\s\S]*?)<\/script>/g, (whole, attrs, body) => {
@@ -47,7 +49,6 @@ try {
     writeFile(path.join(stage, name), body, "utf8");
     return `<script${attrs} src="/ui/${name}"></script>`;
   });
-  html = html.replaceAll('href="/favicon.ico"', 'href="/ui/favicon.ico"');
   await writeFile(path.join(stage, "dashboard.html"), html, "utf8");
 
   const cssFiles = [];

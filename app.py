@@ -244,6 +244,10 @@ def create_app(service: App | None = None) -> FastAPI:
     def dashboard():
         return FileResponse(UI / "dashboard.html", media_type="text/html")
 
+    @web.get("/favicon.ico", include_in_schema=False)
+    def favicon():
+        return FileResponse(UI / "favicon.ico", media_type=CONTENT_TYPES[".ico"])
+
     @web.get("/static/{legacy_path:path}", include_in_schema=False)
     def old_static(legacy_path: str):
         raise ApiError(HTTPStatus.NOT_FOUND, "legacy static assets are not served")

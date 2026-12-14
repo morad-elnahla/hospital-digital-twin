@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <title>Hospital Digital Twin</title>
+  <defs>
+    <linearGradient id="teal" x2=".7" y2="1">
+      <stop stop-color="#00a69d"/>
+      <stop offset="1" stop-color="#005069"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="url(#teal)"/>
+  <path fill="#73f0db" d="M4 26V14a2 2 0 0 1 2-2h5v14zm17 0V12h5a2 2 0 0 1 2 2v12z"/>
+  <path fill="white" d="M10 26V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v20h-4v-6h-4v6z"/>
+  <path fill="#006577" d="M14 8h4v2h2v4h-2v2h-4v-2h-2v-4h2zM6 16h2v2H6zm0 4h2v2H6zm18-4h2v2h-2zm0 4h2v2h-2z"/>
+</svg>

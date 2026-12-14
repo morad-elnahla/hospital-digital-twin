@@ -13,6 +13,7 @@ ln -s "$ROOT/node_modules" "$WORK/node_modules"
 bun "$ROOT/scripts/package-ssr.mjs" "$WORK/dist" > "$WORK/root.html" 2>/dev/null
 rm -rf "$OUT" && mkdir -p "$OUT/static/hdtui"
 cp -r "$WORK/dist/client/assets" "$OUT/static/hdtui/"
+cp "$ROOT/public/favicon.ico" "$ROOT/public/hospital-twin.svg" "$OUT/static/hdtui/"
 python3 - "$WORK/root.html" "$OUT" <<'PY'
 import re, sys
 src, out = sys.argv[1], sys.argv[2]
@@ -24,7 +25,8 @@ def ext(m):  # app.py's CSP forbids inline scripts: move each one to its own fil
     open(f"{out}/static/hdtui/i{i}.js", "w", encoding="utf-8").write(m.group(2))
     return f'<script{m.group(1)} src="/static/hdtui/i{i}.js"></script>'
 h = re.sub(r"<script([^>]*)>(.*?)</script>", ext, h, flags=re.S)
-h = h.replace('<link rel="icon" href="/favicon.ico" type="image/x-icon"/>', "")
+for icon in ("favicon.ico", "hospital-twin.svg"):
+    h = h.replace(f'href="/ui/{icon}"', f'href="/static/hdtui/{icon}"')
 open(f"{out}/dashboard.html", "w", encoding="utf-8").write(h)
 PY
 # Fail if anything would load from a path app.py does not serve, or from data: (CSP).
