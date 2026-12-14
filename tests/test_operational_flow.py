@@ -87,6 +87,10 @@ def test_arabic_preview_is_isolated_and_stale_preview_is_refused(tmp_path, clean
     assert "ER ×0.8" in ask("What if ER demand falls by 20%?")["answer"]
     assert ask("What if WARD demand changes?")["intent"] == "what_if"
     assert "WARD ×1.25" in ask("25%")["answer"]
+    assert not ask("لو زاد طلب الداخلي 10% أو 20%؟")["evidence"]
+    assert not ask("لو زاد طلب الطوارئ والعناية ٣٠٪؟")["evidence"]
+    assert "ER ×1.3 خلال 2" in ask("لو زاد طلب الطوارئ ٣٠٪ لمدة يومين")["answer"]
+    assert "ER ×1.2 خلال 2" in ask("طب لو ٢٠٪؟")["answer"]
     assert count() == first and app.store.revision == 0 and not app.store.records
     req = {"unit": "WARD", "as_of": stamp, "multiplier": 1.5}
     p = app.simulate(req)

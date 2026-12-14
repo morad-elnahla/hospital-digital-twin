@@ -14,7 +14,7 @@ Conversation context (the last turns, the unit and topic) is kept per signed-in 
 from __future__ import annotations
 from hospital_agents.sql_backend import connect as sql_connect
 
-from .transfer_review import comparison_text
+from .transfer_review import comparison_text, option_text
 from . import conversation
 
 import asyncio
@@ -28,7 +28,7 @@ from .explain import parse_structured, validate_structured_detailed
 from .messages import plural
 
 MAX_TURNS = 16
-UNITS = {"ICU": r"\bicu\b|intensive|عناية", "WARD": r"\bward\b|inpatient|داخلي|القسم الداخلي", "ER": r"\ber\b|emergency|طوارئ"}
+UNITS = {"ICU": r"\bicu\b|intensive|عناي[ةه]", "WARD": r"\bwards?\b|inpatient|داخل[يى]", "ER": r"\b(?:er|ed)\b|emergency|طوار[ئيى]"}
 
 INTENTS = [
     ("actions", r"\b(approve|apply|execute|roll ?back|reject|delete|confirm)\b|اعتمد|نفّ?ذ|طبّ?ق|تراجع عن|ارفض|احذف"),
@@ -97,7 +97,9 @@ class Assistant:
     @staticmethod
     def route(message: str, last: dict | None) -> tuple[str, str | None]:
         m = message.lower()
-        unit = next((u for u, rx in UNITS.items() if re.search(rx, m)), None)
+        clean = conversation.normalized(message)
+        units = [u for u, rx in UNITS.items() if re.search(rx, clean)]
+        unit = units[0] if units else None
         if re.search(r"patient.{0,30}(name|identity)|name.{0,30}patient|اسم.{0,20}(مريض|المريض)|هوية.{0,20}مريض", m):
             return "identity", unit
         if re.search(r"phone|patient.{0,30}(address|identity)|هوية.{0,20}مريض|رقم ملف",m):
@@ -108,20 +110,62 @@ class Assistant:
             return "clinical", unit
         if re.search(r"patient|مريض",m) and re.search(r"identity|address|medical record|هوي|عنوان|تليفون|رقم ملف",m):
             return "identity", unit
-        # Short requests from the manager can omit "what if" and the verb.
-        if unit and re.fullmatch(
-            r"(?:زيادة (?:ضغط|طلب|الطلب على)|increase (?:demand for|pressure on))\s+"
-            r"(?:الطوارئ|العناية(?: المركزة)?|القسم الداخلي|er|icu|ward)\s*(?:by )?\d+(?:[.٫]\d+)?\s*[%٪][؟?]?",
-            m,
-        ):
-            return "what_if", unit
+        if re.search(r"تقدر (?:تعمل|تساعدني في|تجاوب على) ايه|تساعدني ازاي|اسالك (?:(?:في|عن) )?(?:ايه|حاجة|حاجه)|بتعمل ايه|انت مين|"
+                     r"what can (?:you|i) (?:do|ask|help)|who are you|can i ask you (?:a question|something)|^(?:help|مساعدة|ساعدني)[؟?!. ]*$", clean):
+            return "help", None
+        if re.fullmatch(r"(?:hi|hello|hey|مرحبا|اهلا|اهلين|هلا|السلام عليكم|ازيك|عامل ايه|صباح الخير|مساء الخير|(?:هل )?انت (?:شغال|معايا|موجود))(?: يا مساعد)?[ !؟?.،]*", clean):
+            return "greeting", None
+        if re.fullmatch(r"(?:شكرا|متشكر|تسلم|ميرسي|thanks|thank you)(?: جدا| يا مساعد)?[ !؟?.]*", clean):
+            return "thanks", None
+        previous = last.get("intent") if last else None
+        if last and re.fullmatch(r"(?:طب |طيب )?(?:مصدر(?:ك| الكلام ده| الارقام دي| البيانات)?(?: ايه)?|"
+                                 r"(?:جبت|عرفت) .{1,40} منين|ايه (?:ال)?مصدر.{0,30}|"
+                                 r"(?:what(?:'s| is) (?:your|the) )?sources?|where did (?:that|you) .{1,40})[ ؟?!.]*", clean):
+            return "evidence_source", last.get("unit")
+        if (unit and previous in ("occupancy", "free_beds", "staff", "beds", "forecast", "nurse_policy")
+                and conversation.is_unit_followup(clean, UNITS[unit])):
+            return previous, unit
+        if re.search(r"\b(?:مين|من|who)\b.{0,20}\b(?:وافق|اعتمد|approved|authorized)\b", clean):
+            return "approval", unit
+        if re.search(r"مرضى لكل ممرض|مريض لكل ممرض|سياسة التمريض|نسبة التمريض|patients? per nurse|nurse ratio", clean) and not re.search(r"يعني|معنى|meaning|define|what does", clean):
+            return "nurse_policy", unit
+        percent = conversation.PERCENT.search(clean)
+        if percent and not re.search(INTENTS[0][1], m):
+            # The unit mentioned in "impact on ER" may differ from the demand target.
+            # Prefer departments in the clause that introduces the percentage.
+            # A prefix such as "30% more demand in ER" puts the unit after it.
+            prefix = clean[:percent.start()]
+            demand = re.split(r"[,،;؛؟?!]|تاثير|اثر |impact|effect of|نقل |transfer ", clean[percent.end():], maxsplit=1)[0]
+            targets = [u for u, rx in UNITS.items() if re.search(rx, prefix)]
+            if not targets:
+                targets = [u for u, rx in UNITS.items() if re.search(rx, demand)]
+            demand = prefix + " " + demand
+            if re.search(r"ممرض|تمريض|nurses?|nursing", demand) and not re.search(r"طلب|demand", demand):
+                return "staff_percentage", unit
+            if (re.search(r"طلب|ضغط|demand|لو |اذا |what if|زيادة|زودنا|انخفاض|increase|decrease", clean)
+                    or previous == "what_if" or (last and last.get("awaiting_scenario"))):
+                if len(targets) > 1:
+                    return "ambiguous_demand", None
+                return "what_if", targets[0] if targets else unit
+        if previous in ("what_if", "transfer_options", "decision_impact", "proposed_transfer", "constraint_explanation"):
+            if re.fullmatch(r"(?:طب |طيب |و)?(?:ليه|وليه|why|why so)[ ؟?!.]*", clean) and previous != "decision_impact":
+                return "constraint_explanation", last.get("unit")
+            if re.search(r"بدائل|خيارات|alternatives|other options", clean) and not percent:
+                return "transfer_options", last.get("unit")
+            if re.fullmatch(r"(?:(?:طب|طيب)\s*)?و?(?:ال)?(?:انتظار|طوابير|طابور|عجز)|(?:and |what about )?(?:the )?(?:queues?|wait(?:ing time)?|shortage)", clean.strip(" ؟?!. ")):
+                return "transfer_options", last.get("unit")
+            if conversation.bed_count(clean) is not None and len(units) < 2 and re.search(
+                    r"لو |بدل|what if|instead|how about|what about", clean):
+                return "proposed_transfer", last.get("unit")
         topic = conversation.operational_intent(message, last)
         if topic:
             return topic, unit
         if re.search(r"اتلغى|متطبق|بعد التراجع|was .*(?:undone|applied|rolled back)|(?:current|total).*capacity|سعة.*(?:دلوقتي|حالي|sandbox)|(?:كام|إجمالي).*سعة",m):
             return "sandbox_state", unit
-        if re.search(r"لو.*(?:زودنا|زدنا|زاد).*ممرض|what if.*(?:add|more).*nurs",m):
+        if re.search(r"لو.*(?:زودنا|زدنا|زاد|ضفنا).*ممرض|what if.*(?:add|more).*nurs",m):
             return "nurse_scenario", unit
+        if re.search(r"ممرض|تمريض|دكتور|دكاترة|اطباء|طبيب|nurses?|nursing|doctors?|physicians?",clean) and re.search(r"كام|كم |عدد|how many|on shift|موجود|شغال", clean) and not re.search(r"سياس|نسبة|لكل|policy|ratio|per nurse",clean):
+            return "staff", unit
         if re.search(r"(?:لو|إذا|اذا|if).*(?:زودنا|increase|زاد|ارتفع|انخفض|زادت|double|طلب|demand)",m):
             target = re.search(r"(?:طلب(?: على)?|demand (?:in|for))\s+(.+?)(?:\d|%|٪| by | يوم| on |$)",m)
             if target:
@@ -131,11 +175,9 @@ class Assistant:
             return "actions",unit
         if re.search(INTENTS[1][1],m):
             return "clinical",unit
-        if re.fullmatch(r"(?:hi|hello|hey|مرحبا|أهلا|اهلا|السلام عليكم|إزيك|ازيك)(?: يا مساعد)?[ !؟?.]*", m):
-            return "greeting", None
         if re.search(r"(?:compar|option|alternative|best|recommend).*(?:transfer|bed move)|(?:transfer|bed).*(?:alternative|option)|بدائل النقل|خيارات النقل|أنقل كام|أفضل.*نقل",m):
             return "transfer_options", unit
-        if re.search(r"compare.*scenario|قارن|مقارنة",m):
+        if re.search(r"compare.*scenario|قارن|مقارنة",m) and not re.search(r"اشغال|occupancy|مشغول|فاضي",clean):
             return "compare",unit
         if re.search(r"ليه اختر|why.*(?:not|instead)|مش كفاي|مش كفاية",m):
             return "constraint_explanation",unit
@@ -155,15 +197,24 @@ class Assistant:
             return "shortages", unit
         if re.search(r"can we|can i|is it possible|هل يمكن|هل نستطيع|ينفع", m) and re.search(r"move|transfer|نقل|ننقل", m):
             return "feasibility", unit
-        if re.search(r"free|vacant|empty beds|شاغر|فارغ|متاح", m) and re.search(r"bed|سرير|أسر|اسر", m):
-            return "free_beds", unit
-        if re.search(r"occupan|occupied|إشغال|اشغال", m) and (unit == "ER" or (unit and re.search(r"\bnow\b|الآن|دلوقتي", m))):
+        if re.search(r"(?:اعلى|اكبر|اكتر|اكثر|اشد).{0,18}(?:اشغال|ضغط|مضغوط)|(?:busiest|highest occupancy|most crowded)",clean) and not re.search(r"تمريض|موظف|طاقم|staff|nurs|workload",clean):
+            return "peak_occupancy", None
+        if re.search(r"مشاكل|حاج[ةه] محتاج[ةه] اهتمام", clean):
+            return "attention", unit
+        if re.search(r"free|vacant|empty|available|شاغر|فارغ|متاح|فاضي|فاضى", clean) and (
+                re.search(r"bed|سرير|اسر", clean) or (last and previous in ("beds", "occupancy", "free_beds"))):
+            return "free_beds", unit or (last and last.get("unit"))
+        if unit and re.search(r"اشغال|occupancy", clean) and not re.search(r"معنى|يعني|meaning|define|what does|توقع|forecast",clean):
+            if re.search(r"^(what is|what's|ما هو|ما هي)|نسب[ةه]|كام|كم", clean):
+                return "occupancy", unit
+        if re.search(r"occupan|occupied|اشغال|مشغول", clean) and (unit == "ER" or re.search(r"\bnow\b|الان|دلوقتي|حاليا|كام|مشغول|how many|كل قسم|كل الاقسام|قارن|compare", clean)):
+            if not unit and previous in ("beds","occupancy","free_beds") and re.search(r"فيهم|منهم|هناك|there|of them",clean):
+                unit = last.get("unit")
             return "occupancy", unit
         intent = next((name for name, rx in INTENTS if re.search(rx, m)), None)
-        if (re.search(r"(?:كم|عدد|إجمالي|اجمالي|how many|total|count|number of)", m)
-                and re.search(r"عملي|جراح|surger|operations?", m)
-                and not re.search(r"\b(approve|apply|execute)\b|اعتمد|نفّ?ذ", m)):
-            intent = "surgeries_count"
+        if (re.search(r"(?:كام|كم|عدد|إجمالي|اجمالي|how many|total|count|number of)", m)
+                and re.search(r"عملي|جراح|surger|operations?", m)):
+            intent = "or" if re.search(r"تاخ|اتلغ|ملغا|الغيت|delay|cancel|upcoming|محجوز|قادمة|الجاي",clean) else "surgeries_count"
         if intent == "glossary" and not any(re.search(rx, m) for rx in GLOSSARY_KEYS.values()):
             intent = next((name for name, rx in INTENTS[3:] if re.search(rx, m)), None)
         if intent is None and last and last.get("intent") in DATA_INTENTS and len(m.split()) <= 6 and re.search(r"^(and|what about|how about|why|طب|طيب|وماذا|ليه|وبالنسبة)",m):
@@ -182,7 +233,7 @@ class Assistant:
         last = history[-1] if history and history[-1].get("selected_time")==selected_time else None
         intent, unit = self.route(message, last)
         record = None
-        if intent in ("decision_impact", "undo_preview", "sandbox_state"):
+        if intent in ("decision_impact", "undo_preview", "sandbox_state", "approval"):
             history_id = last.get("subject_id") if last and last.get("decision_id")==decision_id else None
             record = conversation.transfer_record(self.app.store.records, message, decision_id, history_id)
         evidence: list[dict] = []
@@ -190,10 +241,12 @@ class Assistant:
         validation_failures: list[dict] = []
         mode, answer = "local", ""
         awaiting_scenario = False
+        horizon = 7
+        quantity = None
         if intent == "unknown" and llm.config()["configured"] and not re.search(r"patient|مريض|اسم|هوية",message,re.I):
             try:
-                context = {k:history[-1].get(k) for k in ("unit","intent")} if history else {}
-                intent, unit = llm.client.select_read_tool(message,context,sorted(DATA_INTENTS | {"unknown","greeting","what_if","compare","hospital_summary","decision_impact","sandbox_state","undo_preview"}))
+                context = {k:last.get(k) for k in ("unit","intent")} if last else {}
+                intent, unit = llm.client.select_read_tool(message,context,sorted(DATA_INTENTS | {"unknown","greeting","help","thanks","what_if","compare","hospital_summary","decision_impact","sandbox_state","undo_preview","approval","nurse_policy","peak_occupancy","transfer_options"}))
             except llm.LLMError as exc:
                 notes.append("llm_"+exc.category)
                 mode = "llm_fallback"
@@ -204,16 +257,31 @@ class Assistant:
                 intent="decision_impact"
             else:
                 intent="unknown"
-        if record is None and intent in ("decision_impact","undo_preview","sandbox_state"):
+        if record is None and intent in ("decision_impact","undo_preview","sandbox_state","approval"):
             record = conversation.transfer_record(self.app.store.records, message, decision_id, None)
-        if intent == "recommend" and (simulation_id or decision_id or self.previews.get(user)):
+        if intent == "recommend" and not re.search(r"agents?|وكلاء|الوكلاء", message, re.I) and (
+                simulation_id or decision_id or (last and last.get("intent") in ("what_if","transfer_options"))):
             intent = "transfer_options"
         nursing_followup = (history and history[-1].get("awaiting_nurses")
                             and history[-1].get("selected_time") == selected_time
                             and bool(re.fullmatch(r"[\s\w+؟?.-]{1,80}", message))
                             and re.search(r"\d+", message) and intent in ("unknown", "nurse_scenario", "staff", "er", "beds"))
         awaiting_nurses = False
-        if intent == "nurse_scenario" or nursing_followup:
+        if intent == "ambiguous_demand":
+            answer = T("Which single department should I use for the demand change? Include its percentage.",
+                       "تقصد تغيير الطلب في أنهي قسم؟ حدّد قسم واحد ونسبة التغيير، ونقدر نقارن بعدها.")
+            awaiting_scenario = True
+        elif intent == "evidence_source":
+            evidence = last.get("evidence", [])
+            sources = list(dict.fromkeys(f"{e['table']} · {e['period']}" if e.get("period") else e["table"]
+                                         for e in evidence if e.get("table")))
+            answer = (T("Sources for my previous answer", "مصادر الرد السابق") + "\n" + "\n".join(sources) if sources
+                      else T("My previous reply didn't use hospital records.", "الرد السابق لم يعتمد على سجلات المستشفى."))
+        elif intent == "staff_percentage":
+            answer = T("Give the department and the number of nurses to add for the shift, for example “What if we add 2 nurses in ER?”",
+                       "معاينة الوردية محتاجة اسم القسم وعدد الممرضين الإضافيين. مثلاً «لو زودنا ٢ ممرض في الطوارئ؟».")
+            awaiting_nurses = True
+        elif intent == "nurse_scenario" or nursing_followup:
             intent = "nurse_scenario"
             if nursing_followup:
                 unit = unit or history[-1].get("unit")
@@ -238,7 +306,16 @@ class Assistant:
                                f"معاينة الوردية في {unit}: يزيد عدد الممرضين بمقدار {change}. أثر ذلك على الانتظار غير متحقق منه.")
                 evidence.append(self._ev("E1", T("Shift preview","معاينة الوردية"), answer, "isolated scenario preview", selected_time))
         elif intent == "greeting":
-            answer = T("Hi! What would you like to check at the selected time?", "أهلًا! تحب نشوف ضغط الطوارئ ولا نجرّب سيناريو؟")
+            answer = T("Hi! I can check occupancy, staffing and operating rooms at the selected time, or explain a decision. What would you like to explore?",
+                       "أهلًا! أقدر أراجع معاك الإشغال والورديات والعمليات في الوقت المختار، أو أشرح لك قرار. تحب نبدأ بإيه؟")
+        elif intent == "help":
+            answer = T("Ask about available beds, staff on shift, OR delays, forecasts or saved decisions. I can show the data behind each answer.",
+                       "تقدر تسألني عن الأسرّة الفاضية، والتمريض في الوردية، وتأخير العمليات، والتوقعات أو القرارات المحفوظة. هتلاقي مصدر الأرقام في التفاصيل.")
+            if can_preview:
+                answer += T(" Try “What if ward demand rises by 20%?” Then ask “What are the alternatives?”",
+                            " جرّب «لو زاد طلب القسم الداخلي ٢٠٪؟» وبعدها اسأل «إيه البدائل؟».")
+        elif intent == "thanks":
+            answer = T("You're welcome! What else would you like to check?", "العفو! تحب نراجع حاجة تانية؟")
         elif intent in ("what_if","compare","constraint_explanation","proposed_transfer","transfer_options"):
             context_time = selected_time
             if (intent in ("compare","constraint_explanation","transfer_options","proposed_transfer") and history
@@ -252,49 +329,58 @@ class Assistant:
                 recent = []
                 rec = self.app.store.records.get(decision_id,{}) if decision_id else {}
                 if rec.get("as_of") == as_of.isoformat() and rec.get("scenario_core"):
-                    recent = [{"core":rec["scenario_core"],"as_of":rec["as_of"],"scenario":rec["scenario"],
-                               "decision":self.app.view(decision_id,lang),"sandbox_rev":self.app.store.revision,
-                               "policy_fp":self.app.policy_fingerprint()}]
+                    record = rec
                 elif simulation_id:
                     from contextlib import closing
-                    import sqlite3
                     with closing(sql_connect(self.app.twin.t.path)) as db:
                         hit = db.execute("SELECT results_json FROM simulation_runs WHERE simulation_id=? AND start_time=?",(simulation_id,as_of.isoformat())).fetchone()
                     if hit:
                         selected = json.loads(hit[0])
                         if selected.get("sandbox_rev")==self.app.store.revision and selected.get("policy_fp")==self.app.policy_fingerprint():
                             recent = [selected]
-            if intent in ("constraint_explanation","transfer_options") and not recent and not (decision_id or simulation_id):
-                records = [r for r in self.app.store.records.values() if r.get("as_of") == as_of.isoformat() and (r.get("scenario_core") or {}).get("transfer_review")]
+            if intent in ("constraint_explanation","transfer_options","proposed_transfer") and not recent and not (decision_id or simulation_id):
+                records = [r for r in self.app.store.records.values() if r.get("as_of") == context_time and (r.get("scenario_core") or {}).get("transfer_review")]
                 if records:
-                    record = max(records, key=lambda r: r.get("seq", 0))
-                    recent = [{"core":record["scenario_core"], "as_of":record["as_of"], "scenario":record["scenario"]}]
+                    record = max(records, key=lambda r: (r["status"] == "APPLIED", r.get("seq", 0)))
+            if record and intent != "what_if":
+                recent = [{"core":record["scenario_core"], "as_of":record["as_of"], "scenario":record["scenario"],
+                           "decision":self.app.view(record["id"],lang), "source_id":record["id"]}]
             if intent == "what_if":
-                if not unit and history and history[-1].get("awaiting_scenario") and history[-1].get("as_of") == as_of.isoformat():
-                    unit = history[-1].get("unit")
-                if not unit:
-                    unit = recent[-1]["scenario"]["unit"] if recent else next((t["unit"] for t in reversed(history) if t.get("unit") and t.get("as_of")==as_of.isoformat()),None)
-                previous = history[-1] if history else {}
+                if not unit and record:
+                    unit = record["scenario"]["unit"]
+                record = None
+                if not unit and last:
+                    unit = last.get("unit")
+                if not unit and recent:
+                    unit = recent[-1]["scenario"]["unit"]
+                previous = last or {}
                 specification = message
                 if previous.get("awaiting_scenario") and previous.get("as_of") == as_of.isoformat() and len(history) > 1:
-                    specification = history[-2]["text"] + " " + message
-                percentages = list(re.finditer(r"([+-]?\d+(?:[.٫]\d+)?)\s*[%٪]", specification))
-                scale = None
-                if percentages:
-                    change = float(percentages[-1][1].replace("٫", "."))
-                    if re.search(r"decreas|reduc|falls?|drops?|fewer|down|قل|نقص|انخفض", specification, re.I):
-                        change = -abs(change)
-                    scale = 1 + change / 100
-                elif re.search(r"double|ضعف|تضاعف", specification, re.I):
-                    scale = 2
+                    prior = history[-2]["text"]
+                    if not (conversation.PERCENT.search(prior) and conversation.PERCENT.search(message)):
+                        specification = prior + " " + message
+                scale = conversation.demand_scale(specification)
                 if not can_preview:
                     answer = T("Your role cannot run previews.","هذه الصلاحية لا تتيح تشغيل المعاينة.")
+                elif len(conversation.PERCENT.findall(conversation.normalized(specification))) > 1:
+                    awaiting_scenario = True
+                    answer = T("Please give one department and one percentage per preview. I can compare the last two previews.",
+                               "حدّد قسم واحد ونسبة واحدة لكل معاينة، وبعدها أقدر أقارن آخر معاينتين.")
                 elif not unit or not scale or not 0.1 <= scale <= 50:
                     awaiting_scenario = True
                     answer = T("Which unit and what percentage change should I preview?", "أي قسم تقصد، وعايز تجرّب تغيّر الطلب بنسبة كام؟")
                 else:
-                    horizon_text = re.search(r"(\d+)\s*(?:days?|أيام|ايام|يوم)",specification,re.I)
-                    horizon = int(horizon_text[1]) if horizon_text else 7
+                    normalized = conversation.normalized(specification)
+                    horizon_text = re.search(r"(\d+)\s*(days?|ايام|يوم|weeks?|اسابيع|اسبوع)", normalized)
+                    followup = (previous.get("intent") == "what_if" and previous.get("unit") == unit
+                                and not re.search(r"طلب|ضغط|demand|pressure", normalized))
+                    horizon = previous.get("horizon", 7) if followup else 7
+                    if horizon_text:
+                        horizon = int(horizon_text[1]) * (7 if horizon_text[2].startswith(("week","اس")) else 1)
+                    elif re.search(r"اسبوعين|two weeks", normalized):
+                        horizon = 14
+                    elif re.search(r"يومين|two days", normalized):
+                        horizon = 2
                     if not 1 <= horizon <= 30:
                         return {"answer":T("Choose a horizon from 1 to 30 days.","اختر مدة بين يوم و30 يومًا."),"mode":"local","intent":intent,"evidence":[],"notes":[]}
                     months = "يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر".split()
@@ -305,9 +391,11 @@ class Assistant:
                     stamp = re.search(r"(\d{1,2})\s+("+pattern+r")\s+(\d{4})",specification,re.I)
                     us = re.search(r"("+pattern+r")\s+(\d{1,2}),?\s+(\d{4})",specification,re.I)
                     iso = re.search(r"\b(\d{4}-\d{2}-\d{2})\b",specification)
-                    hour = re.search(r"(?:الساعة|at)\s*(\d{1,2})(?::(\d{2}))?",specification,re.I)
+                    hour = re.search(r"(?:الساعة|\bat\b)\s*(\d{1,2})(?::(\d{2}))?",specification,re.I)
                     from .service import ApiError
                     try:
+                        if followup and not (stamp or us or iso):
+                            as_of = self.app.parse_as_of(previous["as_of"])
                         if stamp or us:
                             m = stamp or us
                             as_of = as_of.replace(year=int(m[3]),month=names[m[2 if stamp else 1].lower()],day=int(m[1 if stamp else 2]))
@@ -319,7 +407,7 @@ class Assistant:
                     except (ValueError, RuntimeError, ApiError):
                         return {"answer":T("Choose a valid date in the replay period.","اختر تاريخًا صحيحًا ضمن فترة السجل."),"mode":"local","intent":intent,"notes":[],"evidence":[]}
                     preview = self.app.simulate({"as_of":as_of.isoformat(),"unit":unit,"multiplier":scale,"horizon":horizon,"language":lang},persist=False)
-                    recent.append(preview)
+                    recent = [p for p in recent if p["as_of"] == preview["as_of"]] + [preview]
                     self.previews[user] = recent[-2:]
             if intent == "compare" and len(recent)<2:
                 answer = T("Which two demand scenarios should I compare? Give the unit and increase for each.", "عايز تقارن أنهي سيناريوهين؟ حدد القسم ونسبة الزيادة لكل واحد.")
@@ -327,25 +415,55 @@ class Assistant:
                 for preview in (recent[-2:] if intent=="compare" else recent[-1:]):
                     as_of = self.app.parse_as_of(preview["as_of"])
                     u = preview["scenario"]["unit"]
+                    unit = u
                     row = preview["core"]["bed_demand"].get(u,{})
                     if row.get("demand") is None:
-                        answer = T("No validated demand estimate for this unit.","لا يتوفر تقدير طلب معتمد لهذا القسم.")
+                        evidence.append(self._ev(f"E{len(evidence)+1}",u,
+                            T(f"No demand estimate is available for {u}.",f"لا يتوفر تقدير طلب لقسم {u}."),
+                            "scenario preview",as_of.isoformat()))
                         continue
-                    line = T(f"{u} ×{preview['scenario']['demand_multiplier']:g}: projected demand {row['demand']}, transfer evaluated {row['verified_action_beds']}, remaining shortage {row['residual_shortfall_beds']}.",
-                             f"{u} ×{preview['scenario']['demand_multiplier']:g}: الطلب المتوقع {row['demand']}، النقل قيد التقييم {row['verified_action_beds']}، والعجز المتبقي {row['residual_shortfall_beds']}.")
+                    days = preview["scenario"]["horizon"]
+                    head = f"{u} ×{preview['scenario']['demand_multiplier']:g}"
+                    line = T(f"{head} over {days} days. Projected demand {row['demand']}, transfer evaluated {row['verified_action_beds']}, remaining shortage {row['residual_shortfall_beds']}.",
+                             f"{head} خلال {days} أيام. الطلب المتوقع {row['demand']}، النقل قيد التقييم {row['verified_action_beds']}، والعجز المتبقي {row['residual_shortfall_beds']}.")
                     review = preview["core"].get("transfer_review")
+                    source = "isolated scenario preview"
+                    if preview.get("source_id"):
+                        source = "saved decision / " + record["status"]
+                        line = T("Saved comparison", "المقارنة المحفوظة") + " · " + line
+                    elif not review:
+                        # Replaying an already applied transfer starts with the new capacity.
+                        # Keep the live result and label the original alternatives separately.
+                        applied = conversation.matching_applied(self.app.store.records, self.app.applied, preview)
+                        if applied:
+                            record = applied
+                            review = applied["scenario_core"]["transfer_review"]
+                            moved = review.get("selected_beds", review.get("review_quantity"))
+                            line = T(
+                                f"{head} over {days} days. The Sandbox already includes {moved} beds transferred from {review['donor']} to {review['receiver']}. Projected demand {row['demand']}, additional transfer evaluated {row['verified_action_beds']}, remaining shortage {row['residual_shortfall_beds']}.",
+                                f"{head} خلال {days} أيام. بيئة المحاكاة تشمل بالفعل نقل {moved} أسرّة من {review['donor']} إلى {review['receiver']}. الطلب المتوقع {row['demand']}، النقل الإضافي قيد التقييم {row['verified_action_beds']}، والعجز المتبقي {row['residual_shortfall_beds']}.")
+                            evidence.append(self._ev(f"E{len(evidence)+1}",u,line,source,as_of.isoformat()))
+                            source = "saved transfer comparison"
+                            line = T("Original alternatives before applying that decision", "البدائل المحفوظة قبل تطبيق القرار")
+                    quantity = conversation.bed_count(message)
                     if review:
+                        if quantity is None and intent == "transfer_options" and re.search(r"انتظار|طوابير|طابور|عجز|queues?|wait|shortage", message, re.I):
+                            quantity = (last or {}).get("quantity")
+                            if quantity is None:
+                                quantity = review.get("selected_beds", review.get("review_quantity"))
+                        if quantity is not None and intent in ("what_if", "proposed_transfer", "transfer_options"):
+                            line += "\n" + option_text(review, quantity, lang)
                         line += "\n" + comparison_text(review, lang)
+                    elif intent in ("transfer_options","proposed_transfer","constraint_explanation") or conversation.TRANSFER_WORDS.search(conversation.normalized(message)):
+                        line += " " + T("No paired transfer comparison is available for these inputs.",
+                                        "لا توجد مقارنة نقل محسوبة لهذه المدخلات.")
+                        if row.get("transfer_limit"):
+                            line += " " + row["transfer_limit"][lang]
                     flow = preview["core"].get("er_flow")
-                    if flow:
+                    if flow and not review:
                         w = flow["metrics"]["wait_min"]
                         line += T(f" Exploratory ER bed wait: {w['before']:.1f} to {w['after']:.1f} min.",
                                   f" انتظار سرير الطوارئ في المحاكاة الاستكشافية: من {w['before']:.1f} إلى {w['after']:.1f} دقيقة.")
-                    if intent=="proposed_transfer":
-                        quantity = re.search(r"\d+",message)
-                        if not quantity or int(quantity[0]) != row["verified_action_beds"]:
-                            line += T(" This preview verifies only the proposed quantity. Specify both units to check another transfer.",
-                                      " هذه المعاينة تتحقق من الكمية المقترحة فقط. حدّد القسمين لفحص كمية أخرى.")
                     if intent=="constraint_explanation" and review:
                         line += T(" The largest feasible quantity is a capacity limit. The manager chooses whether to transfer beds.", "أكبر كمية ممكنة حد للسعة. اختيار النقل يرجع إلى المدير.")
                     elif intent=="constraint_explanation":
@@ -354,8 +472,8 @@ class Assistant:
                         if re.search(r"تمريض|nurs",message,re.I):
                             line += T(" Verify on-shift staffing before testing a smaller transfer or an additional staffed shift.",
                                       " راجع عدد الممرضين الحاضرين ثم جرّب نقل عدد أقل أو سيناريو وردية إضافية بتمريض متاح.")
-                    evidence.append(self._ev(f"E{len(evidence)+1}",u,line,"isolated scenario preview",as_of.isoformat()))
-                answer = " ".join(e["text"] for e in evidence) or answer or T("Which scenario should I explain?", "تقصد أنهي سيناريو؟")
+                    evidence.append(self._ev(f"E{len(evidence)+1}",u,line,source,as_of.isoformat()))
+                answer = "\n\n".join(e["text"] for e in evidence) or answer or T("Which scenario should I explain?", "تقصد أنهي سيناريو؟")
         elif intent == "identity":
             answer = T("I cannot provide a patient's name or identity.", "لا أستطيع تقديم اسم المريض أو هويته.")
         elif intent == "actions":
@@ -376,8 +494,8 @@ class Assistant:
             evidence = self._gather(intent, unit, message, as_of, lang, decision_id, simulation_id, record)
             local = " ".join(f"{e['text']} [{e['id']}]" for e in evidence)
             answer = local or T("No data is available for that question at this moment.", "لا تتوفر بيانات لهذا السؤال في هذه اللحظة.")
-            if evidence and intent not in ("transfer_result","sandbox_state","decision_impact","undo_preview") and llm.config()["configured"]:
-                result = self._ask_llm(user, message, history, evidence, lang, as_of, unit, require_all=intent=="hospital_summary")
+            if evidence and intent not in ("transfer_result","sandbox_state","decision_impact","undo_preview","approval","nurse_policy","feasibility","peak_occupancy") and llm.config()["configured"]:
+                result = self._ask_llm(user, message, history, evidence, lang, as_of, unit, require_all=intent in ("hospital_summary","occupancy","free_beds","shortages"))
                 if result["answer"]:
                     answer, mode = result["answer"], "llm"
                 else:
@@ -389,9 +507,11 @@ class Assistant:
         out = {"answer": answer, "mode": mode, "intent": intent, "unit": unit, "evidence": evidence, "notes": notes,
                "validation_failures": validation_failures,
                "fallback": "template" if mode == "llm_fallback" else None,
-               "suggestions": SUGGESTIONS[lang] if intent in ("unknown", "actions", "clinical") else [], "as_of": as_of.isoformat()}
+               "suggestions": SUGGESTIONS[lang] if intent in ("unknown", "actions", "clinical","help") else [], "as_of": as_of.isoformat()}
         self._remember(user, role="user", text=message, intent=intent, unit=unit)
-        self._remember(user, subject_id=record["id"] if record else None, awaiting_nurses=awaiting_nurses, simulation_id=simulation_id, decision_id=decision_id, selected_time=selected_time, as_of=as_of.isoformat(), awaiting_scenario=awaiting_scenario, role="assistant", text=re.sub(r"\s*\[E\d+\]", "", answer), intent=intent, unit=unit)
+        self._remember(user, subject_id=record["id"] if record else None, awaiting_nurses=awaiting_nurses, simulation_id=simulation_id, decision_id=decision_id, selected_time=selected_time, as_of=as_of.isoformat(), awaiting_scenario=awaiting_scenario, role="assistant", text=answer, intent=intent, unit=unit,
+                       horizon=horizon, quantity=quantity if intent in ("what_if", "proposed_transfer", "transfer_options") else None,
+                       evidence=[{k:v for k,v in item.items() if k != "text"} for item in evidence], mode=mode, suggestions=out["suggestions"])
         return out
 
     # ── LLM path ──
@@ -444,7 +564,38 @@ class Assistant:
         period = lambda p: f"{p['from']} – {p['to']}"
         units = [unit] if unit else ["ER", "ICU", "WARD"]
         nm = {"ER": T("ER", "الطوارئ"), "ICU": T("ICU", "العناية المركزة"), "WARD": T("Ward", "القسم الداخلي")}
-        if intent=="hospital_summary":
+        if intent in ("free_beds", "occupancy", "staff", "nurse_policy", "beds"):
+            units = [u for u,rx in UNITS.items() if re.search(rx, message, re.I)] or units
+        if intent == "peak_occupancy":
+            pools = td.snapshot(as_of).pools
+            data = {u: pools[f"{u}:beds"] for u in nm if pools[f"{u}:beds"].total}
+            for u in sorted(data, key=lambda name: data[name].committed / data[name].total, reverse=True):
+                pool = data[u]
+                pct = 100 * pool.committed / pool.total
+                add(nm[u], T(f"{nm[u]} bed occupancy: {pct:.1f}% ({pool.committed}/{pool.total}).",
+                             f"إشغال الأسرّة في {nm[u]}: {pct:.1f}٪ ({pool.committed}/{pool.total})."),
+                    "beds, bed_stays", as_of.isoformat())
+        elif intent == "nurse_policy":
+            policies = {p["unit"]: p for p in self.app.policies()["nurse_ratio"]}
+            for u in units:
+                policy = policies.get(u)
+                if not policy or policy["value"] is None:
+                    text = T(f"{nm[u]} has no entered ratio.", f"لم تُدخل نسبة تمريض في {nm[u]}.")
+                else:
+                    value = policy["value"]
+                    state = T("active in the simulation", "مفعّلة في المحاكاة") if policy["approved"] else T("draft", "مسودة")
+                    text = T(f"{nm[u]}: {value:g} patients per nurse ({state}).", f"{nm[u]}: {value:g} مرضى لكل ممرض ({state}).")
+                add(T("Simulation policy", "سياسة المحاكاة"), text, "nurse.max_patients_per_nurse")
+        elif intent == "approval":
+            approver = None
+            if record and record["status"] in ("APPLIED", "ROLLED_BACK"):
+                approver = record.get("approved_by") or (record.get("override_acknowledgment") or {}).get("actor")
+                if not approver and record["status"] == "APPLIED":
+                    approver = record.get("decided_by")
+            text = (T(f"Transfer approved by {approver}.", f"وافق على النقل {approver}.") if approver else
+                    T("I found no recorded approver for this transfer.", "لم أجد اسم صاحب الموافقة على هذا النقل في السجل."))
+            add(T("Approval", "الموافقة"), text, "decision history", record.get("as_of") if record else None)
+        elif intent=="hospital_summary":
             stamp=as_of.isoformat()
             warnings=[a for a in self.app._alerts_for(as_of)["alerts"] if a["severity"]!="info"]
             if warnings:
@@ -531,9 +682,7 @@ class Assistant:
             from .arbitration import Arbitrator
             from .config import Settings
             matches = sorted((match.start(), u) for u, rx in UNITS.items() if (match := re.search(rx, message.lower())))
-            one = re.search(r"one bed|1 bed|سرير واحد|سريرًا واحدًا|نقل سرير من|ننقل سرير من", message.lower())
-            count = re.search(r"(\d+)\s*(?:beds?|أسر|اسر|سرير)",message.lower())
-            quantity = int(count[1]) if count else 1 if one else 0
+            quantity = conversation.bed_count(message) or 0
             if len(matches) != 2 or quantity <= 0:
                 text = T("Which unit will donate one bed, and which unit will receive it?", "ما القسم المانح لسرير واحد وما القسم المستقبِل؟")
             else:
@@ -608,7 +757,7 @@ class Assistant:
                 "surgeries.csv", days)
         elif intent == "beds":
             cap = insights.capacity(td, as_of)
-            for u in [x for x in units if x != "ER"] or ["ICU", "WARD"]:
+            for u in units:
                 d = cap["units"][u]
                 add(T(f"{u} beds", f"أسرة {nm[u]}"), T(f"{nm[u]}: {d['occupied_now']} of {d['beds_total']} {plural(d['beds_total'], 'bed')} {plural(d['occupied_now'], 'is', 'are')} occupied ({d['occupancy_now_pct']}%), with {d['nurses_on_shift']} {plural(d['nurses_on_shift'], 'nurse')} on shift.",
                     f"{nm[u]}: {d['occupied_now']} من {d['beds_total']} أسرة مشغولة ({d['occupancy_now_pct']}٪) مع {d['nurses_on_shift']} ممرض في الوردية."), "beds, bed_stays, staff_shifts", as_of.isoformat())
@@ -636,6 +785,13 @@ class Assistant:
             add(T("Workload", "الحمل"), T(f"The most loaded department by contracted hours is {top['unit']} at {top['mean_pct']}% on average; {top['at_or_above_90_pct']} staff are at 90% or more.", f"أكثر الأقسام حملًا بحسب الساعات التعاقدية هو {top['unit']} بمتوسط {top['mean_pct']}٪ ويوجد {top['at_or_above_90_pct']} من الطاقم عند ٩٠٪ أو أكثر."), "staff, staff_shifts", None)
         elif intent == "or":
             o = insights.operating_rooms(td, as_of)
+            if re.search(r"كام|كم |عدد|how many|count|number of", message, re.I) and re.search(r"تاخ|اتلغ|ملغا|الغيت|delay|cancel", conversation.normalized(message)):
+                counts = o["status_counts"]
+                total, delayed, cancelled = o["surgeries_in_window"], counts.get("DELAYED",0), counts.get("CANCELLED",0)
+                window = period(o["history_period"])
+                text = T(f"{window}: of {total} planned surgeries, {delayed} were delayed and {cancelled} cancelled.",
+                         f"خلال الفترة {window} تأخرت {delayed} عملية وأُلغيت {cancelled} من أصل {total} عملية مخططة.")
+                return [self._ev("E1", T("OR activity", "حركة العمليات"), text, "surgeries", window)]
             add(T("OR rates", "معدلات العمليات"), T(f"Over the period {o['delay_rate_pct']}% of planned surgeries were delayed and {o['cancel_rate_pct']}% cancelled, with an expected margin of {o['cancelled_expected_margin_egp']:,.0f} EGP on the cancelled cases.",
                 f"خلال الفترة تأخرت {o['delay_rate_pct']}٪ من العمليات المخططة وأُلغيت {o['cancel_rate_pct']}٪ بهامش متوقع {o['cancelled_expected_margin_egp']:,.0f} جنيه للحالات الملغاة."), "surgeries", period(o["history_period"]))
             add(T("OR utilisation", "استخدام الغرف"), T(f"OR utilisation on the last complete day was {o['utilisation_history_pct'][-1]}%.", f"بلغ استخدام غرف العمليات في آخر يوم كامل {o['utilisation_history_pct'][-1]}٪."), "daily_metrics", None)

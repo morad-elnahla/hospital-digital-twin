@@ -99,11 +99,37 @@ def review_transfers(adapter, inputs, resolution, arbitrator):
     return review
 
 
+def option_text(review, quantity, lang):
+    """Describe only the requested alternative, from the stored paired results."""
+    option = next((o for o in review["options"] if o["beds"] == quantity), None)
+    arabic = lang == "ar"
+    if not option:
+        return (f"لا توجد نتيجة محاكاة لنقل {quantity} أسرّة ضمن هذه المقارنة." if arabic else
+                f"No simulation result is available for a transfer of {quantity} beds in this comparison.")
+    choice = {0: "بدون نقل", 1: "نقل سرير واحد", 2: "نقل سريرين"}.get(quantity, f"نقل {quantity} أسرّة")
+    lines = [f"خيار {choice}" if arabic else f"Transfer option · {quantity} {'bed' if quantity == 1 else 'beds'}"]
+    for unit, row in option["units"].items():
+        name = {"ER": "الطوارئ", "WARD": "القسم الداخلي"}.get(unit, unit) if arabic else unit
+        metrics = []
+        for key, label in (("wait", "انتظار السرير بالدقائق" if arabic else "bed wait (min)"),
+                           ("queue", "ذروة الطابور" if arabic else "peak queue")):
+            metric = row.get(key)
+            if metric:
+                metrics.append(f"{label} {metric['before']:.1f} → {metric['after']:.1f}")
+        if row.get("shortage_before") is not None and row.get("shortage_after") is not None:
+            metrics.append(("العجز " if arabic else "shortage ") + f"{row['shortage_before']} → {row['shortage_after']}")
+        if metrics:
+            lines.append(name + " · " + "، ".join(metrics))
+    return "\n".join(lines)
+
+
 def comparison_text(review, lang):
     """Read the saved option metrics without rerunning a scenario."""
     arabic = lang == "ar"
     title = ("متوسط انتظار السرير بالدقائق لكل خيار" if arabic else "Mean bed wait in minutes for each option")
-    lines = [review["summary"][lang], title]
+    lines = [review["summary"][lang]]
+    if review["options"]:
+        lines.append(title)
     for option in review["options"]:
         count = option["beds"]
         noun = ("سرير" if count == 1 else "أسرّة") if arabic else ("bed" if count == 1 else "beds")

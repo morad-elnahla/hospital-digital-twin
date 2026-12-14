@@ -55,6 +55,67 @@ class AssistantTests(unittest.TestCase):
         self.assertEqual(topic["intent"], "beds")
         self.assertEqual([h["role"] for h in self.app.assistant_history(self.user)["history"]], ["user", "assistant"] * 3)
 
+    def test_conversational_arabic_uses_observed_data_and_keeps_sources(self):
+        self.assertEqual(self.ask("ممكن أسألك عن إيه؟", "ar")["intent"], "help")
+        first = self.ask("كام سرير فاضي في الطوارئ دلوقتي؟", "ar")
+        self.assertIn("هو 9", first["answer"])
+        second = self.ask("طب والعناية؟", "ar")
+        self.assertEqual((second["intent"], second["unit"]), ("free_beds", "ICU"))
+        self.assertIn("هو 3", second["answer"])
+        both = self.ask("إشغال الطوارئ والعناية كام دلوقتي؟", "ar")
+        self.assertIn("3 من 12", both["answer"])
+        self.assertIn("9 من 12", both["answer"])
+        saved = self.app.assistant_history(self.user)["history"][-1]
+        self.assertEqual(saved["text"], both["answer"])
+        self.assertEqual(saved["evidence"][0]["table"], both["evidence"][0]["table"])
+        source = self.ask("جبت الأرقام دي منين؟", "ar")
+        self.assertIn(both["evidence"][0]["table"], source["answer"])
+        self.assertIn(both["as_of"], source["answer"])
+        self.assertEqual(self.ask("فين أكبر ضغط؟", "ar")["intent"], "peak_occupancy")
+        self.assertEqual(self.ask("كام ممرض موجود في الطوارئ؟", "ar")["intent"], "staff")
+        self.assertEqual(self.ask("شكراً", "ar")["intent"], "thanks")
+
+    def test_percentage_direction_only_comes_from_the_demand_clause(self):
+        from hospital_agents.conversation import demand_scale
+        for text, expected in [
+            ("لو زاد طلب القسم الداخلي 50%، إيه تأثير نقل 3 أسرّة؟", 1.5),
+            ("لو قل الطلب ٢٠٪، ننقل كام سرير؟", 0.8),
+            ("لو انخفض الطلب ١٢٫٥ في المية", 0.875),
+            ("لو زاد الطلب ٣٠ بالمية، هل فيه نقص؟", 1.3),
+            ("If ER demand rises by 30 percent, will moving a bed reduce queues?", 1.3),
+            ("What if demand drops 20% and we transfer two beds?", 0.8),
+            ("Demand -15%", 0.85),
+            ("25% or 50%", None),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(demand_scale(text), expected)
+
+    def test_common_questions_work_even_when_the_provider_is_offline(self):
+        for message, intent in [
+            ("طيب أقدر أسألك إيه؟", "help"),
+            ("إنت تقدر تساعدني إزاي؟", "help"),
+            ("المستشفى عاملة إيه النهارده؟", "hospital_summary"),
+            ("اديني ملخص سريع عن المستشفى دلوقتي", "hospital_summary"),
+            ("هو فين أكتر قسم مضغوط؟", "peak_occupancy"),
+            ("عرفني نسبة الإشغال في كل قسم", "occupancy"),
+            ("كام عملية اتأخرت؟", "or"),
+        ]:
+            with self.subTest(message=message):
+                answer = self.ask(message, "ar")
+                self.assertEqual(answer["intent"], intent)
+                if intent != "help":
+                    self.assertTrue(answer["evidence"])
+
+    def test_current_policy_ratios_do_not_come_from_the_glossary(self):
+        app = self.app
+        with mock.patch.object(app, "policies", return_value={"nurse_ratio": [
+                {"unit": "ER", "value": 4, "approved": False},
+                {"unit": "WARD", "value": 8, "approved": True}]}):
+            response = self.ask("سياسة مرضى لكل ممرض في الطوارئ والداخلي؟", "ar")
+            self.assertIn("4 مرضى لكل ممرض (مسودة)", response["answer"])
+            self.assertIn("8 مرضى لكل ممرض (مفعّلة في المحاكاة)", response["answer"])
+            self.assertNotIn("العناية", response["answer"])
+
     def test_arabic_questions_get_arabic_answers(self):
         out = self.ask("كيف حال إشغال الأسرة في العناية المركزة؟", "ar")
         self.assertEqual((out["intent"], out["unit"]), ("beds", "ICU"))

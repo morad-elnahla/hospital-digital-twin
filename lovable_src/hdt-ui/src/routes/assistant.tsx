@@ -83,6 +83,7 @@ function Assistant() {
       const h = Array.isArray(hist.data.history) ? hist.data.history : [];
       setChat(
         h.map((m) => ({
+          ...m,
           role: String(m?.role ?? "assistant"),
           text: str(m?.text ?? m?.content),
         })),
@@ -108,11 +109,13 @@ function Assistant() {
         decision_id: sessionStorage.getItem("selectedDecision"),
         simulation_id: sessionStorage.getItem("selectedSimulation"),
       });
+      await client.cancelQueries({ queryKey: ["hdt", mode, "/api/assistant"] });
       void client.invalidateQueries({
         predicate: (q) =>
           q.queryKey[0] === "hdt" &&
           q.queryKey[1] === mode &&
-          String(q.queryKey[2]).split("?")[0] === "/api/status",
+          ["/api/status", "/api/assistant"].includes(String(q.queryKey[2]).split("?")[0]),
+        refetchType: "none",
       });
       setChat((c) => [
         ...c,
@@ -143,14 +146,19 @@ function Assistant() {
         title={t("conversation")}
         right={
           <button
-            disabled={busy}
+            disabled={busy || !chat.length}
             onClick={async () => {
+              setBusy(true);
               try {
                 await api("/api/assistant/reset", {});
+                await client.cancelQueries({ queryKey: ["hdt", mode, "/api/assistant"] });
+                client.setQueryData(["hdt", mode, "/api/assistant"], { history: [] });
                 edited.current = true;
                 setChat([]);
               } catch (e) {
                 toast.error(e instanceof Error ? e.message : String(e));
+              } finally {
+                setBusy(false);
               }
             }}
             className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs hover:bg-muted"
