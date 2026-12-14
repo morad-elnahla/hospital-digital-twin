@@ -198,6 +198,76 @@ function Decisions() {
   return (
     <div className="space-y-5">
       <PageHead title={t("nav_decisions")} sub={t("decisions_sub")} />
+      {history.length > 0 && (
+        <details className="surface p-4" open>
+          <summary className="cursor-pointer font-semibold">
+            {lang === "ar" ? "سجل القرارات السابقة" : "Decision history"} · {history.length}
+          </summary>
+          <div className="mt-3 max-h-60 overflow-auto">
+            <table className="w-full text-start text-sm">
+              <thead className="sticky top-0 bg-muted text-xs">
+                <tr>
+                  {(lang === "ar"
+                    ? [
+                        "القرار",
+                        "وقت المحاكاة",
+                        "السيناريو",
+                        "صاحب الموافقة",
+                        "النتيجة في بيئة المحاكاة",
+                      ]
+                    : ["Decision", "Replay time", "Scenario", "Approved by", "Sandbox outcome"]
+                  ).map((label) => (
+                    <th key={label} className="p-2 text-start">
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {history.map((x) => {
+                  const approved = x.status === "APPLIED" || x.status === "ROLLED_BACK";
+                  const review = x.scenario_core?.transfer_review;
+                  const beds = review?.selected_beds ?? review?.review_quantity;
+                  return (
+                    <tr key={x.id} className={cn("border-b", open === x.id && "bg-primary-soft")}>
+                      <td className="p-2">
+                        <button
+                          className="font-semibold text-primary underline"
+                          dir="ltr"
+                          onClick={() => {
+                            selectDecision(x.id);
+                            document.getElementById("decision-detail")?.scrollIntoView();
+                          }}
+                        >
+                          {x.id}
+                        </button>
+                      </td>
+                      <td className="p-2">{fmtWhen(lang, x.as_of)}</td>
+                      <td className="p-2" dir="ltr">
+                        {x.scenario.unit} ×{x.scenario.demand_multiplier}
+                      </td>
+                      <td className="p-2">
+                        {approved
+                          ? x.approved_by || (lang === "ar" ? "غير مسجّل" : "Unrecorded")
+                          : "—"}
+                      </td>
+                      <td className="p-2">
+                        <Pill tone={statusTone(x.status)}>{t(statusLabelKey(x))}</Pill>
+                        {approved && beds && review?.donor && review.receiver ? (
+                          <bdi className="ms-2" dir="ltr">
+                            {review.donor} → {review.receiver} · {beds}
+                          </bdi>
+                        ) : null}
+                        {x.escalation_note && <div>{x.escalation_note}</div>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-4">
           <Panel title={t("pending_review")} prov="agent">
@@ -302,6 +372,7 @@ function Decisions() {
           )}
         </Panel>
       </div>
+      <div id="decision-detail" className="scroll-mt-32" />
       {open && detail.isLoading && <PageSkeleton />}
       {d && (
         <div className="space-y-4">

@@ -108,6 +108,13 @@ class Assistant:
             return "clinical", unit
         if re.search(r"patient|مريض",m) and re.search(r"identity|address|medical record|هوي|عنوان|تليفون|رقم ملف",m):
             return "identity", unit
+        # Short requests from the manager can omit "what if" and the verb.
+        if unit and re.fullmatch(
+            r"(?:زيادة (?:ضغط|طلب|الطلب على)|increase (?:demand for|pressure on))\s+"
+            r"(?:الطوارئ|العناية(?: المركزة)?|القسم الداخلي|er|icu|ward)\s*(?:by )?\d+(?:[.٫]\d+)?\s*[%٪][؟?]?",
+            m,
+        ):
+            return "what_if", unit
         topic = conversation.operational_intent(message, last)
         if topic:
             return topic, unit
@@ -150,7 +157,7 @@ class Assistant:
             return "feasibility", unit
         if re.search(r"free|vacant|empty beds|شاغر|فارغ|متاح", m) and re.search(r"bed|سرير|أسر|اسر", m):
             return "free_beds", unit
-        if re.search(r"occupan|occupied|إشغال|اشغال", m) and unit == "ER":
+        if re.search(r"occupan|occupied|إشغال|اشغال", m) and (unit == "ER" or (unit and re.search(r"\bnow\b|الآن|دلوقتي", m))):
             return "occupancy", unit
         intent = next((name for name, rx in INTENTS if re.search(rx, m)), None)
         if (re.search(r"(?:كم|عدد|إجمالي|اجمالي|how many|total|count|number of)", m)

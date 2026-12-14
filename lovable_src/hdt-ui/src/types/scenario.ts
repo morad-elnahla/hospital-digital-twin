@@ -166,7 +166,14 @@ type RecordFields = {
 };
 export type Decision = RecordFields & DecisionViewData;
 export type DecisionItemData = RecordFields &
-  DecisionStatus & { accepted: number; rejected: number };
+  DecisionStatus & {
+    accepted: number;
+    rejected: number;
+    approved_by?: string | null;
+    created_at: string;
+    decided_at?: string | null;
+    escalation_note?: string | null;
+  };
 export type Sandbox = {
   capacities: Record<string, number>;
   revision: number;

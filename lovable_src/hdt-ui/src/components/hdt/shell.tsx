@@ -1,3 +1,4 @@
+import type { Capacity } from "@/types/operations";
 import { Link, useHydrated, useLocation } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import { useState, type ReactNode } from "react";
@@ -255,6 +256,74 @@ export function Timeline({ compact }: { compact?: boolean }) {
   );
 }
 
+function OccupancyAlert() {
+  const { lang } = useApp();
+  const { data } = useHdt<Capacity>("capacity");
+  const warnings = ["ER", "ICU"].flatMap((unit) => {
+    const row = data?.units[unit];
+    if (!row || !(row.beds_total > 0 && row.occupied_now / row.beds_total > 0.85)) return [];
+    const label = lang === "en" ? unit : unit === "ER" ? "الطوارئ" : "العناية المركزة";
+    return [label + " " + ((100 * row.occupied_now) / row.beds_total).toFixed(1) + "%"];
+  });
+  if (!warnings.length) return null;
+  return (
+    <div role="alert" className="bg-red-700 px-4 py-2 text-center text-sm font-semibold text-white">
+      <Link
+        to="/capacity"
+        className="inline-flex flex-wrap items-center justify-center gap-2 hover:underline"
+      >
+        <Bell className="size-4" />
+        {lang === "ar" ? "الإشغال تجاوز 85٪" : "Occupancy above 85%"} · {warnings.join(" · ")}
+      </Link>
+    </div>
+  );
+}
+
+function Welcome({ username }: { username: string }) {
+  const { lang, t } = useApp();
+  const key = "welcome-v1-" + username;
+  const [visible, setVisible] = useState(() => !localStorage.getItem(key));
+  const close = () => {
+    localStorage.setItem(key, "seen");
+    setVisible(false);
+  };
+  if (!visible) return null;
+  return (
+    <aside className="border-b bg-primary-soft px-5 py-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <strong>
+          {lang === "ar"
+            ? "أهلًا بك في التوأم الرقمي · جولة في ٣ خطوات"
+            : "Welcome to the digital twin · 3 quick steps"}
+        </strong>
+        <button
+          className="rounded-lg p-1 hover:bg-card"
+          onClick={close}
+          aria-label={lang === "ar" ? "إغلاق الجولة" : "Dismiss guide"}
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+        {(
+          [
+            ["/overview", "nav_overview", "Check occupancy", "راجع الإشغال"],
+            ["/simulator", "nav_simulator", "Compare options", "قارن البدائل"],
+            ["/decisions", "nav_decisions", "Review outcomes", "راجع النتائج"],
+          ] as const
+        ).map(([to, name, en, ar], i) => (
+          <Link key={to} to={to} onClick={close} className="hover:underline">
+            <b className="text-primary">
+              {i + 1} · {t(name)}
+            </b>{" "}
+            — {lang === "ar" ? ar : en}
+          </Link>
+        ))}
+      </div>
+    </aside>
+  );
+}
+
 function Topbar() {
   const { t, lang, setLang } = useApp();
   return (
@@ -349,7 +418,7 @@ function Login() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { needsLogin, lang } = useApp();
+  const { needsLogin, lang, user } = useApp();
   const loc = useLocation();
   const hydrated = useHydrated();
   if (!hydrated)
@@ -363,7 +432,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen" style={{ ["--dirsign" as string]: lang === "ar" ? -1 : 1 }}>
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar />
+        <div className="sticky top-0 z-40">
+          <Topbar />
+          <OccupancyAlert />
+        </div>
+        {user && <Welcome key={user.username} username={user.username} />}
         <motion.main
           key={loc.pathname}
           initial={{ opacity: 0, y: 8 }}

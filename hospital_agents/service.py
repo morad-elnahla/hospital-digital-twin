@@ -936,6 +936,8 @@ class App:
             texts = (rec.get("texts") or {}).get(lg) or {}
             out.append({"id": rec["id"], "status": rec["status"], "stale": reason is not None, "stale_reason": reason,
                         "created_at": rec["created_at"], "created_by": rec["created_by"], "decided_by": rec["decided_by"],
+                        "approved_by": rec.get("approved_by") or (rec["decided_by"] if rec["status"] == "APPLIED"
+                            else (rec.get("override_acknowledgment") or {}).get("actor")),
                         "decided_at": rec["decided_at"], "note": rec["note"], "as_of": rec["as_of"], "scenario": rec["scenario"],
                         "accepted": len(rec["accepted"]), "rejected": len(rec["rejected"]),
                         "no_action_code": rec.get("no_action_code"), "unmet": dict(rec["card"].get("unmet") or {}),
@@ -1018,6 +1020,7 @@ class App:
                 self.applied.append((decision_id, actions))
                 self.store.bump()
                 rec["status"] = "APPLIED"
+                rec["approved_by"] = f"{actor.username} ({actor.label})"
             else:
                 rec["status"] = "REJECTED"
             rec.update(decided_by=f"{actor.username} ({actor.label})", decided_at=datetime.now(timezone.utc).isoformat(), note=note[:300] or None)

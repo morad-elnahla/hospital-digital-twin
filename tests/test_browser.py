@@ -160,6 +160,41 @@ class Browser(unittest.TestCase):
         while app.applied:
             app.rollback({"decision_id":app.applied[-1][0]}, Principal("manager", "operations_manager"))
 
+    def test_occupancy_banner(self):
+        page, _ = self.open(390, "ar")
+        def capacity(route):
+            data = route.fetch().json()
+            data["units"]["ER"].update(occupied_now=17, beds_total=20)
+            data["units"]["ICU"].update(occupied_now=9, beds_total=10)
+            route.fulfill(json=data)
+        page.route("**/api/capacity?*", capacity)
+        page.reload()
+        banner = page.locator('[role="alert"] a[href*="capacity"]')
+        expect(banner).to_contain_text("العناية المركزة 90.0%", timeout=30000)
+        expect(banner).not_to_contain_text("الطوارئ")
+        banner.click()
+        page.wait_for_url("**/#/capacity")
+
+    def test_demo_tools(self):
+        page, _ = self.open(1366, "en")
+        page.get_by_role("button", name="Dismiss guide").click()
+        with page.expect_download() as report:
+            page.get_by_role("button", name="Download daily PDF").click()
+        self.assertTrue(report.value.path().read_bytes().startswith(b"%PDF-"))
+        page.reload()
+        page.get_by_role("button", name="Download daily PDF").wait_for()
+        expect(page.get_by_role("button", name="Dismiss guide")).to_have_count(0)
+        self.visit(page, "assistant")
+        for label, intent in (("ER bed demand +30%", "what_if"), ("Ward demand +50%", "what_if"),
+                              ("OR delays", "or"), ("ICU occupancy", "occupancy")):
+            with page.expect_response(lambda r: r.url.endswith("/api/assistant") and r.request.method == "POST") as event:
+                page.get_by_role("button", name=label, exact=True).click()
+            result = event.value.json()
+            self.assertEqual(result["intent"], intent)
+            self.assertTrue(result["evidence"])
+            page.get_by_text(result["answer"], exact=True).last.wait_for()
+        self.assertIn("ER ×1.3", self.ask(page, "زيادة ضغط الطوارئ ٣٠٪"))
+
     def test_b_transfer(self):
         page, _ = self.open(1366, "en")
         fingerprint = self.set_transfer_policies(page, 8)
@@ -242,6 +277,7 @@ class Browser(unittest.TestCase):
         page.reload()
         page.get_by_text("Nothing is applied in the sandbox.", exact=True).wait_for()
         page.get_by_text("Ward · 36", exact=True).wait_for()
+        expect(page.locator("main table tbody tr").first).to_contain_text("manager")
         page.get_by_text("ER · 12", exact=True).wait_for()
         for question in ("آخر قرار نقل 3 أسرّة اتلغى ولا لسه متطبق؟ وإيه السعة الحالية للطوارئ والقسم الداخلي؟","كام سعة الطوارئ والقسم الداخلي دلوقتي بعد التراجع عن القرار؟","كام إجمالي سعة الأسرّة حاليًا في الطوارئ والقسم الداخلي داخل الـSandbox؟"):
             answer=self.ask(arabic,question)

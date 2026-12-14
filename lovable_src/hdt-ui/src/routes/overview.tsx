@@ -1,3 +1,4 @@
+import { DailyReport } from "@/components/hdt/daily-report";
 import type { Alerts, Overview, Quality, SystemStatus } from "@/types/operations";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
@@ -125,6 +126,7 @@ function Overview() {
             />
             {t("mode_live")}
           </span>
+          <DailyReport shortages={d.projected_shortages} />
         </div>
       </motion.section>
 

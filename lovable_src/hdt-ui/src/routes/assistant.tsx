@@ -40,7 +40,37 @@ type Msg = {
 };
 
 function Assistant() {
-  const { t, asOf, lang, mode } = useApp();
+  const { t, asOf, lang, mode, can } = useApp();
+  const prompts = [
+    ...(can("preview")
+      ? [
+          [
+            "ER bed demand +30%",
+            "طلب أسرّة الطوارئ +30٪",
+            "What if demand for ER beds increases by 30%?",
+            "لو زاد طلب الطوارئ على الأسرّة 30٪؟",
+          ],
+          [
+            "Ward demand +50%",
+            "طلب الداخلي +50٪",
+            "What if demand for WARD increases by 50%?",
+            "لو زاد طلب القسم الداخلي 50٪؟",
+          ],
+        ]
+      : []),
+    [
+      "OR delays",
+      "تأخير العمليات",
+      "How often are operating room procedures delayed?",
+      "ما نسبة تأخير العمليات؟",
+    ],
+    [
+      "ICU occupancy",
+      "إشغال العناية",
+      "What is the ICU occupancy now?",
+      "ما هو إشغال العناية المركزة الآن؟",
+    ],
+  ];
   const client = useQueryClient();
   const hist = useHdt<{ history: Msg[] }>("assistant", { scoped: false });
   const [chat, setChat] = useState<Msg[]>([]);
@@ -100,6 +130,7 @@ function Assistant() {
     } catch (e) {
       toast.error(str(e instanceof Error ? e.message : e));
       setChat((c) => c.slice(0, -1));
+      setText((draft) => draft || q);
     } finally {
       setBusy(false);
     }
@@ -112,6 +143,7 @@ function Assistant() {
         title={t("conversation")}
         right={
           <button
+            disabled={busy}
             onClick={async () => {
               try {
                 await api("/api/assistant/reset", {});
@@ -171,6 +203,11 @@ function Assistant() {
                       ))}
                     </details>
                   ) : null}
+                  {m.mode === "llm" && (
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {lang === "ar" ? "صياغة Groq من بيانات المستشفى" : "Groq · hospital evidence"}
+                    </div>
+                  )}
                   {m.mode === "llm_fallback" && (
                     <div className="mt-1 text-xs text-muted-foreground">
                       {lang === "ar"
@@ -218,7 +255,7 @@ function Assistant() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={t("ask_ph")}
-              className="flex-1 rounded-xl border bg-card px-4 py-2.5 text-sm"
+              className="min-w-0 flex-1 rounded-xl border bg-card px-4 py-2.5 text-sm"
               disabled={!mode}
             />
             <button
@@ -229,6 +266,18 @@ function Assistant() {
               <Send className="size-4 rtl:-scale-x-100" />
             </button>
           </form>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {prompts.map(([en, ar, qEn, qAr]) => (
+              <button
+                key={en}
+                disabled={busy || !mode}
+                onClick={() => ask(lang === "ar" ? qAr : qEn)}
+                className="rounded-full border bg-primary-soft px-3 py-1.5 text-xs font-semibold text-primary hover:border-primary disabled:opacity-50"
+              >
+                {lang === "ar" ? ar : en}
+              </button>
+            ))}
+          </div>
         </div>
       </Panel>
     </div>
