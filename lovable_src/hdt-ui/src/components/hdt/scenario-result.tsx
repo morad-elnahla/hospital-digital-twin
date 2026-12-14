@@ -34,7 +34,13 @@ export function ScenarioResult({
 }) {
   const { lang, t } = useApp();
   const row = rows?.[unit];
-  if (!row || row.demand == null) return null;
+  if (!row) return null;
+  if (row.demand == null)
+    return (
+      <section className="surface p-5" aria-live="polite">
+        {t("unit_" + unit)} · {t("scenario_no_weekday_mean_baseline")}
+      </section>
+    );
   const quantity = selected ?? review?.selected_beds ?? review?.review_quantity;
   const option = review?.options.find((o) => o.beds === quantity);
   const ar = lang === "ar";
@@ -91,7 +97,8 @@ export function ScenarioResult({
             </fieldset>
           )}
           <b>
-            {ar ? "الخيار المحدد" : "Selected transfer"} · {quantity} {ar ? "أسرّة" : "beds"}
+            {ar ? "الخيار المحدد" : "Selected transfer"} · {quantity}{" "}
+            {quantity === 1 ? (ar ? "سرير" : "bed") : ar ? "أسرّة" : "beds"}
           </b>
           <div className="grid gap-3 sm:grid-cols-2">
             {Object.entries(option.units).map(([u, v]) => {

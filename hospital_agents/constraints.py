@@ -87,6 +87,7 @@ class SlotAvailability:
 
     def check(self, ctx, proposals):
         out, claims, moved = [], defaultdict(set), defaultdict(set)
+        durations = defaultdict(int)
         snap = ctx.snapshot
         for p in proposals:
             for a in p.actions:
@@ -124,10 +125,10 @@ class SlotAvailability:
                     bad(Msg("slot.team_unverifiable"))
                 else:
                     claims[a.to_slot].add(p.id)
+                    durations[a.to_slot] += b.duration
                     moved[a.booking_id].add(p.id)
         for key, ids in claims.items():
-            n = sum(snap.booking(a.booking_id).duration for p in proposals if p.id in ids
-                    for a in p.actions if isinstance(a, Reschedule) and a.to_slot == key)
+            n = durations[key]
             if n > snap.slot(key).free:
                 out.append(Violation(self.name, tuple(sorted(ids)),
                                      Msg("slot.overclaimed", resource=key.resource_id, start=key.start.isoformat(),

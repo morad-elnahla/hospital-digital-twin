@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+from functools import cached_property
 import math
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -91,11 +92,21 @@ class TwinSnapshot:
     # None = the slot list itself is authoritative (adapters without a coverage notion).
     calendar_end: datetime | None = None
 
+    # Arbitration repeatedly checks the same calendar. Keep indexes local to
+    # this immutable snapshot so replace() starts with a fresh calendar.
+    @cached_property
+    def _slots_by_key(self):
+        return {s.key: s for s in reversed(self.slots)}
+
+    @cached_property
+    def _bookings_by_id(self):
+        return {b.id: b for b in reversed(self.bookings)}
+
     def slot(self, key: SlotKey) -> Slot | None:
-        return next((s for s in self.slots if s.key == key), None)
+        return self._slots_by_key.get(key)
 
     def booking(self, booking_id: str) -> Booking | None:
-        return next((b for b in self.bookings if b.id == booking_id), None)
+        return self._bookings_by_id.get(booking_id)
 
 
 @dataclass(frozen=True)

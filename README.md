@@ -77,14 +77,23 @@ The system prefers **saying "I don't know"** over a confident wrong answer.
 
 | Agent / model | Status | Behavior |
 |---|:---:|---|
-| ER arrivals / wait | ✅ Passed backtest | Forecasts shown (not clinically validated) |
-| OR utilization | ✅ Passed backtest | Forecasts shown (not clinically validated) |
-| ICU / WARD beds & nurses | ⛔ Abstains | Models did not beat the weekday-mean baseline |
+| ER arrivals, waiting and OR utilization | Depends on replay date | Historical error metrics require completed observations before the selected date. |
+| ER, ICU and ward beds | Per unit and horizon | Transfers require a supported demand forecast and available capacity after reserving occupied beds and forecast demand. |
+| Nurses | Per shift | A roster and an approved staffing policy are required to verify bed transfers. An assumed staffing need is labelled separately. |
 | Doctor & resource demand | ⛔ Abstains | No matching demand baseline available |
 
 - Scenario estimates may use the weekday-mean baseline **only** when labelled **“assumption: unvalidated baseline forecast.”**
 - The source pack has roster headcounts but **no case-level OR team/provider assignments** — OR moves that need an unverifiable team **fail closed**.
 - Added beds remain **assumptions** unless staffing and equipment can be verified.
+
+### Rehearse a manager review
+
+1. Check **Decisions → Sandbox** for already applied transfers. The operational views show historical observations, while previews start with the current Sandbox capacity.
+2. Set **14 October 2026, 08:00** in replay time, choose **Ward**, set the horizon to **1 day** and demand to **×1.5**. Run a preview. Compare zero beds with each available alternative. The set depends on approved policies, the roster and previous decisions.
+3. Open **Assistant** from the preview and ask “What do we gain from this transfer?” followed by “What if we move no beds?” Check the date, waits and remaining shortage against the preview. Changing the replay time requires a fresh preview.
+4. Repeat with a seven-day horizon. If a shortage remains and no action passes the constraints, **Record escalation** saves it for review. No transfer is applied by recording an escalation.
+
+For a separate exercise, choose **Staff change or absence** and select **Absence (%)**. The preview reports the change in whole people or a rejection. **Close operating room** accepts multiple dates and reports affected calendar slots. Closing a slot does not cancel a booking. **Clinic** runs a separate appointment scheduling preview.
 
 📎 Details: [Data reconciliation](docs/RECONCILIATION.md) · [Data changes](docs/DATA_CHANGES.md) · [Forecast / RAG notes](docs/RAG_EVAL.md)
 

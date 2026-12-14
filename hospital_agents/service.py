@@ -123,8 +123,9 @@ class App:
     def parse_scenario(self, body: dict) -> Scenario:
         unit = body.get("unit", "ICU")
         try:
-            mult = float(body.get("multiplier", body.get("demand_multiplier", 1.0)))
-        except (TypeError, ValueError):
+            raw_multiplier = body.get("multiplier", body.get("demand_multiplier", 1.0))
+            mult = math.nan if isinstance(raw_multiplier, bool) else float(raw_multiplier)
+        except (TypeError, ValueError, OverflowError):
             mult = math.nan
         if unit not in ("ER", "ICU", "WARD", "CLINIC") or not (math.isfinite(mult) and 0.1 <= mult <= 50):
             raise ApiError(HTTPStatus.BAD_REQUEST, "unit must be ER, ICU, WARD or CLINIC and multiplier within 0.1-50")
@@ -137,6 +138,8 @@ class App:
         interventions = body.get("interventions", [])
         if not isinstance(interventions, list) or len(interventions) > 100:
             raise ApiError(HTTPStatus.BAD_REQUEST, "interventions must be a list with at most 100 entries")
+        if unit == "CLINIC" and interventions:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "clinic scheduling cannot be combined with bed, staff, or OR interventions")
         normalized = []
         for i, raw in enumerate(interventions):
             if not isinstance(raw, dict) or not isinstance(raw.get("type"), str):
@@ -172,7 +175,9 @@ class App:
                 if not isinstance(dates, list) or not dates or any(not isinstance(d, str) for d in dates):
                     raise ApiError(HTTPStatus.BAD_REQUEST, f"interventions[{i}] or_closed requires a non-empty dates list")
                 try:
-                    for d in dates: datetime.fromisoformat(d)
+                    for d in dates:
+                        if datetime.fromisoformat(d).date().isoformat() != d:
+                            raise ValueError()
                 except ValueError:
                     raise ApiError(HTTPStatus.BAD_REQUEST, f"interventions[{i}] dates must be ISO dates") from None
                 if item.get("or_id") is not None and (not isinstance(item["or_id"], str) or not item["or_id"]):
@@ -185,10 +190,13 @@ class App:
                     raise ApiError(HTTPStatus.BAD_REQUEST, f"interventions[{i}] reschedule_surgery requires booking_id and target")
                 target = item["target"]
                 try:
-                    if target.get("domain") != "OR" or not target.get("resource_id"):
+                    if target.get("domain") != "OR" or not isinstance(target.get("resource_id"), str) or not target["resource_id"]:
                         raise ValueError()
-                    datetime.fromisoformat(target["start"])
-                except (KeyError, TypeError, ValueError):
+                    start = datetime.fromisoformat(target["start"])
+                    if start.tzinfo is not None:
+                        local = start.astimezone(timezone(timedelta(hours=2))).replace(tzinfo=None)
+                        item["target"] = {**target, "start": local.isoformat()}
+                except (KeyError, TypeError, ValueError, OverflowError):
                     raise ApiError(HTTPStatus.BAD_REQUEST, f"interventions[{i}] target requires domain OR, resource_id and ISO start") from None
                 if target["resource_id"] not in {r["or_id"] for r in self.twin.t["operating_rooms"]}:
                     raise ApiError(HTTPStatus.BAD_REQUEST, f"interventions[{i}] names unknown OR {target['resource_id']!r}")
@@ -432,7 +440,7 @@ class App:
             for proposal in decision.accepted:
                 for action in proposal.actions:
                     item = {"proposal_id": proposal.id, "agent": proposal.agent, "action": to_jsonable(action)}
-                    if isinstance(action, Reschedule) and action.from_slot.domain == "CLINIC":
+                    if scenario.unit != "CLINIC" and isinstance(action, Reschedule) and action.from_slot.domain == "CLINIC":
                         item["label_code"] = "not_related_action"
                         item["reason_code"] = "clinic_move_unrelated"
                         item["reason_params"] = {}
@@ -441,7 +449,7 @@ class App:
                     else:
                         scenario_actions.append(item)
             actions = [a for p in decision.accepted for a in p.actions
-                       if not (isinstance(a, Reschedule) and a.from_slot.domain == "CLINIC")]
+                       if scenario.unit == "CLINIC" or not (isinstance(a, Reschedule) and a.from_slot.domain == "CLINIC")]
             after = apply_actions(planning.twin, actions)
         f = inputs.forecast
         lang = body.get("language") if body.get("language") in ("ar", "en") else "en"
@@ -642,7 +650,12 @@ class App:
                     pools[key] = replace(pool, total=pool.total + delta)
             elif kind == "or_closed":
                 dates, room = set(item["dates"]), item.get("or_id")
-                slots = [s for s in slots if not (s.key.domain == "OR" and s.key.start.date().isoformat() in dates and (room is None or s.key.resource_id == room))]
+                closed = {s.key for s in slots if s.key.domain == "OR" and s.key.start.date().isoformat() in dates
+                          and (room is None or s.key.resource_id == room)}
+                slots = [s for s in slots if s.key not in closed]
+                notes.append({"intervention": item, "status": "assumed", "warning_code": "or_closure_summary",
+                              "warning_params": {"slots": len(closed),
+                                                 "bookings": sum(b.slot in closed for b in snap.bookings)}})
             elif kind == "reschedule_surgery":
                 bid, target = item["booking_id"], item["target"]
                 booking = snap.booking(bid)
@@ -737,6 +750,22 @@ class App:
                 residual = max(0, required_beds[unit] - row["capacity_after"])
                 if verified_capacity_changes.get(unit):
                     row["why_nothing_moved"] = None
+                    row["what_would_help"] = []
+                elif row["shortfall"]:
+                    if row["model"] == "weekday_mean_assumption":
+                        row["transfer_limit"] = {
+                            "en": "The shortage uses a weekday average. No validated demand forecast is available for a transfer.",
+                            "ar": "العجز تقديري مبني على متوسط يوم الأسبوع. لا يتوفر توقع طلب متحقق منه لإجراء نقل."}
+                    elif unit == "ER":
+                        er = snap.pools["ER:beds"]
+                        if er.hard_max is None or er.total >= er.hard_max:
+                            row["transfer_limit"] = {
+                                "en": "No verified capacity for ER expansion. The ER agent cannot take inpatient beds.",
+                                "ar": "لا توجد سعة توسّع مؤكدة للطوارئ. وكيل الطوارئ لا يسحب أسرّة من أقسام الإقامة."}
+                    elif not donor_headroom:
+                        row["transfer_limit"] = {
+                            "en": "No verified donor surplus remains after accounting for occupied beds and peak forecast demand.",
+                            "ar": "لا يوجد فائض مؤكّد للنقل من الأقسام الأخرى بعد احتساب الأسرّة المشغولة وذروة الطلب المتوقع."}
                 row["residual_shortfall_beds"] = residual
                 row["residual_message"] = ({"code": "unresolved_shortfall", "params": {"beds": residual}}
                                            if residual else None)

@@ -91,6 +91,15 @@ def test_arabic_preview_is_isolated_and_stale_preview_is_refused(tmp_path, clean
     assert not ask("لو زاد طلب الطوارئ والعناية ٣٠٪؟")["evidence"]
     assert "ER ×1.3 خلال 2" in ask("لو زاد طلب الطوارئ ٣٠٪ لمدة يومين")["answer"]
     assert "ER ×1.2 خلال 2" in ask("طب لو ٢٠٪؟")["answer"]
+    assert "WARD ×1.2 خلال يوم واحد" in ask("لو زاد طلب الداخلي 20% لمدة يوم واحد؟")["answer"]
+    assert "2" in ask("لو زودنا ممرضين في العناية؟")["answer"]
+    arrivals = ask("What if ER arrivals increase by 30%?")["answer"]
+    assert "وافدي الطوارئ" in arrivals and "لم تتم معايرة" in arrivals
+    assert "وافدي الطوارئ" in ask("طب لو ٢٠٪؟")["answer"]
+    absent = ask("لو غاب ٢٥٪ من أطباء العناية؟")
+    assert absent["intent"] == "staff_absence" and "25٪" in absent["answer"]
+    assert "غير معلوم" in absent["answer"] and absent["evidence"]
+    assert not ask("What if 125% of ER nurses are absent?")["evidence"]
     assert count() == first and app.store.revision == 0 and not app.store.records
     req = {"unit": "WARD", "as_of": stamp, "multiplier": 1.5}
     p = app.simulate(req)

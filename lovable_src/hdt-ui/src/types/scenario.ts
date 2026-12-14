@@ -110,6 +110,7 @@ export type ErFlow = {
   holdouts: { day: string; observed: Record<string, number>; predicted: Record<string, number> }[];
 };
 export type Core = {
+  staff_delta?: Record<string, number>;
   er_flow?: ErFlow | null;
   transfer_review?: TransferReview | null;
   bed_demand: Record<string, BedResult>;

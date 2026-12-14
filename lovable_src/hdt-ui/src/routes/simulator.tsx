@@ -53,13 +53,13 @@ const TYPES: InterventionType[] = [
   "or_closed",
   "reschedule_surgery",
 ];
-const blank = (type: InterventionType): Intervention =>
+const blank = (type: InterventionType, day: string): Intervention =>
   ({
     demand_change: { type, unit: "ICU", x: 1.2 },
     er_arrivals_surge: { type, x: 1.2 },
     staff_change: { type, unit: "ICU", role: "NURSE", delta: 1 },
     bed_change: { type, unit: "ICU", delta: 1 },
-    or_closed: { type, or_id: "", dates: [""] },
+    or_closed: { type, or_id: null, dates: [day] },
     reschedule_surgery: {
       type,
       booking_id: "",
@@ -96,7 +96,7 @@ function Simulator() {
       multiplier: unit === "CLINIC" ? 1 : mult,
       horizon,
       seed,
-      interventions,
+      interventions: unit === "CLINIC" ? [] : interventions,
       language: lang,
       scenario_lab: true,
     }),
@@ -163,6 +163,7 @@ function Simulator() {
           : "تغيرت السياسات التشغيلية بعد المعاينة."
         : t("preview_stale");
   const r = previewValid ? preview : null;
+  const decisionLabel = t(r?.status === "ESCALATE" ? "record_escalation" : "submit_for_approval");
   const setInt = (i: number, patch: Partial<Intervention>) =>
     setInterventions((xs) => xs.map((x, n) => (n === i ? { ...x, ...patch } : x)));
   const reviewDraft = (d: Draft) => {
@@ -219,15 +220,19 @@ function Simulator() {
             </select>
           </label>
         </div>
-        <div className="mt-4 max-w-2xl">
-          <DemandMultiplierControl
-            value={mult}
-            onChange={setMult}
-            label={t("demand_multiplier")}
-            lang={lang}
-            t={t}
-          />
-        </div>
+        {unit === "CLINIC" ? (
+          <p className="mt-4 text-sm">{t("clinic_scope")}</p>
+        ) : (
+          <div className="mt-4 max-w-2xl">
+            <DemandMultiplierControl
+              value={mult}
+              onChange={setMult}
+              label={t("demand_multiplier")}
+              lang={lang}
+              t={t}
+            />
+          </div>
+        )}
         <details className="mt-3 rounded-xl border p-3 text-sm">
           <summary className="cursor-pointer font-semibold">{t("advanced_settings")}</summary>
           <label className="mt-3 block max-w-sm space-y-1 text-xs font-semibold">
@@ -249,39 +254,51 @@ function Simulator() {
             />
           </label>
         </details>
-        <div className="mt-5 space-y-3">
-          {interventions.map((x, i) => (
-            <InterventionEditor
-              key={i}
-              value={x}
-              index={i}
-              rooms={rooms}
-              onChange={(p) => setInt(i, p)}
-              onType={(type) => setInt(i, blank(type))}
-              onRemove={() => setInterventions((xs) => xs.filter((_, n) => n !== i))}
-            />
-          ))}
-          <div className="flex flex-wrap items-center gap-2">
-            <select id="intervention-type" className="rounded-lg border bg-card px-3 py-2 text-sm">
-              {TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {t(`intervention_${type}`)}
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={() => {
-                const el = document.getElementById("intervention-type") as HTMLSelectElement;
-                setInterventions((xs) => [...xs, blank(el.value as InterventionType)]);
-                setPreviewKey(null);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold hover:bg-muted"
-            >
-              <Plus className="size-4" />
-              {t("add_intervention")}
-            </button>
+        {unit !== "CLINIC" && (
+          <div className="mt-5 space-y-3">
+            {interventions.map((x, i) => (
+              <InterventionEditor
+                key={i}
+                value={x}
+                index={i}
+                rooms={rooms}
+                onChange={(p) => setInt(i, p)}
+                onType={(type) =>
+                  setInterventions((xs) =>
+                    xs.map((x, n) => (n === i ? blank(type, asOf.slice(0, 10)) : x)),
+                  )
+                }
+                onRemove={() => setInterventions((xs) => xs.filter((_, n) => n !== i))}
+              />
+            ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                id="intervention-type"
+                className="rounded-lg border bg-card px-3 py-2 text-sm"
+              >
+                {TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {t(`intervention_${type}`)}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={() => {
+                  const el = document.getElementById("intervention-type") as HTMLSelectElement;
+                  setInterventions((xs) => [
+                    ...xs,
+                    blank(el.value as InterventionType, asOf.slice(0, 10)),
+                  ]);
+                  setPreviewKey(null);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold hover:bg-muted"
+              >
+                <Plus className="size-4" />
+                {t("add_intervention")}
+              </button>
+            </div>
           </div>
-        </div>
+        )}
         <div className="mt-5 flex flex-wrap gap-2">
           <button
             disabled={!can("preview") || sim.isPending}
@@ -370,6 +387,12 @@ function Simulator() {
           animate={{ opacity: 1, y: 0 }}
           className="space-y-4"
         >
+          {r.scenario.unit === "CLINIC" && (
+            <section className="surface p-5" aria-live="polite">
+              <b>{t("clinic_moves", { count: r.scenario_relevant_actions?.length ?? 0 })}</b>
+              <p className="mt-1 text-sm">{t("clinic_scope")}</p>
+            </section>
+          )}
           <ScenarioResult
             selected={selectedBeds}
             onSelect={(beds) => {
@@ -383,6 +406,41 @@ function Simulator() {
             rows={r.core?.bed_demand}
             unit={r.scenario.unit}
           />
+          {Object.entries(r.core.staff_delta ?? {}).map(([key, delta]) => {
+            const [department, role] = key.split(":");
+            return (
+              <p className="surface p-4 text-sm" key={key} dir="auto">
+                {t("staff_effect", {
+                  unit: t("unit_" + department),
+                  role: t(role),
+                  delta: delta > 0 ? "+" + delta : delta,
+                })}
+              </p>
+            );
+          })}
+          {r.core?.notes?.length > 0 && (
+            <Panel title={t("scenario_warnings")} prov="simulation">
+              <ul className="list-disc space-y-1 ps-5 text-sm">
+                {r.core.notes.map((n, i: number) => (
+                  <li key={i} dir="auto">
+                    {scenarioMessage({ code: n.warning_code, params: n.warning_params }, t)}
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+          {r.core?.rejected?.length > 0 && (
+            <Panel title={t("intervention_rejections")} prov="simulation">
+              <ul className="list-disc space-y-1 ps-5 text-sm">
+                {r.core.rejected.map((n, i: number) => (
+                  <li key={i} dir="auto">
+                    {formatIntervention(n.intervention, lang, t)} —{" "}
+                    {scenarioMessage({ code: n.reason_code, params: n.reason_params }, t)}
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
           {r.status !== "NO_ACTION" && (
             <button
               disabled={
@@ -393,18 +451,13 @@ function Simulator() {
                 run.isPending
               }
               onClick={() => run.mutate()}
-              title={!can("run") ? t("no_permission") : t("submit_for_approval")}
+              title={!can("run") ? t("no_permission") : decisionLabel}
               className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50"
             >
-              {t("submit_for_approval")}
+              {decisionLabel}
             </button>
           )}
-          {r.status === "ESCALATE" && (
-            <p>
-              {r.decision.rejected?.flatMap((p: { reasons: string[] }) => p.reasons).join(" ") ||
-                t("no_scenario_actions")}
-            </p>
-          )}
+          {r.status === "ESCALATE" && <p className="text-sm font-medium">{t("escalation_hint")}</p>}
           <button
             onClick={() => {
               selectPreview(
@@ -436,7 +489,7 @@ function Simulator() {
                 · {r.core.transfer_review.review_quantity}
               </p>
             )}
-            <ScenarioCore r={r} />
+            {r.scenario.unit !== "CLINIC" && <ScenarioCore r={r} />}
             {r.scenario?.interventions?.length > 0 && (
               <Panel title={t("scenario_interventions")} prov="simulation">
                 <ul className="list-disc space-y-1 ps-5 text-sm">
@@ -448,30 +501,32 @@ function Simulator() {
                 </ul>
               </Panel>
             )}
-            <Panel title={t("before_after")} sub={t("capacity_arith")} prov="simulation">
-              <div className="grid gap-3 md:grid-cols-3">
-                {UNITS.map((u) => {
-                  const view = scenarioBedViews(u, r.before[u], r.after[u], r.core);
-                  return (
-                    <BeforeAfter
-                      key={u}
-                      unit={u}
-                      b={view.before}
-                      a={view.after}
-                      change={r.bed_change[u]}
-                      bedAssumption={r.core?.bed_demand?.[u]?.bed_addition_assumption}
-                    />
-                  );
-                })}
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-                <Fact
-                  l={t("cost")}
-                  v={`${fmt(r.capacity_cost_change_egp_per_day, 0)} ${t("u_EGP/day")}`}
-                />
-                <Fact l={t("rescheduled")} v={fmt(r.rescheduled_bookings, 0)} />
-              </div>
-            </Panel>
+            {r.scenario.unit !== "CLINIC" && (
+              <Panel title={t("before_after")} sub={t("capacity_arith")} prov="simulation">
+                <div className="grid gap-3 md:grid-cols-3">
+                  {UNITS.map((u) => {
+                    const view = scenarioBedViews(u, r.before[u], r.after[u], r.core);
+                    return (
+                      <BeforeAfter
+                        key={u}
+                        unit={u}
+                        b={view.before}
+                        a={view.after}
+                        change={r.bed_change[u]}
+                        bedAssumption={r.core?.bed_demand?.[u]?.bed_addition_assumption}
+                      />
+                    );
+                  })}
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+                  <Fact
+                    l={t("cost")}
+                    v={`${fmt(r.capacity_cost_change_egp_per_day, 0)} ${t("u_EGP/day")}`}
+                  />
+                  <Fact l={t("rescheduled")} v={fmt(r.rescheduled_bookings, 0)} />
+                </div>
+              </Panel>
+            )}
             <Panel title={t("proposed_actions")} sub={t("proposed_actions_sub")} prov="agent">
               {r.scenario_relevant_actions?.length ? (
                 <ul className="list-disc space-y-1 ps-5 text-sm">
@@ -499,29 +554,6 @@ function Simulator() {
                 </details>
               )}
             </Panel>
-            {r.core?.notes?.length > 0 && (
-              <Panel title={t("scenario_warnings")} prov="simulation">
-                <ul className="list-disc space-y-1 ps-5 text-sm">
-                  {r.core.notes.map((n, i: number) => (
-                    <li key={i} dir="auto">
-                      {scenarioMessage({ code: n.warning_code, params: n.warning_params }, t)}
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-            )}
-            {r.core?.rejected?.length > 0 && (
-              <Panel title={t("intervention_rejections")} prov="simulation">
-                <ul className="list-disc space-y-1 ps-5 text-sm">
-                  {r.core.rejected.map((n, i: number) => (
-                    <li key={i} dir="auto">
-                      {formatIntervention(n.intervention, lang, t)} —{" "}
-                      {scenarioMessage({ code: n.reason_code, params: n.reason_params }, t)}
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-            )}
             <UnavailableList items={r.unavailable} />
             {r.core?.wait_revenue_overtime && (
               <Panel title={t("unavailable_metrics")} prov="simulation">
@@ -641,8 +673,25 @@ function InterventionEditor({
             <option>DOCTOR</option>
           </select>
         </label>
+        <label className="min-w-32 flex-1 space-y-1 text-[11px] font-semibold">
+          {t("staff_change_mode")}
+          <select
+            value={x.absent_pct != null ? "absence" : "delta"}
+            onChange={(e) =>
+              onChange(
+                e.target.value === "absence"
+                  ? { absent_pct: 0, delta: undefined }
+                  : { delta: 0, absent_pct: undefined },
+              )
+            }
+            className="block w-full rounded-lg border bg-card px-2.5 py-2 text-sm"
+          >
+            <option value="delta">{t("staff_delta")}</option>
+            <option value="absence">{t("staff_absence")}</option>
+          </select>
+        </label>
         {field(
-          t("staff_delta"),
+          t(x.absent_pct != null ? "staff_absence" : "staff_delta"),
           x.delta ?? x.absent_pct,
           (v) =>
             onChange(
@@ -651,6 +700,9 @@ function InterventionEditor({
                 : { delta: Number(v), absent_pct: undefined },
             ),
           "number",
+          x.absent_pct != null
+            ? { min: 0, max: 100, step: "any" }
+            : { min: -1000, max: 1000, step: 1 },
         )}
       </>
     );
@@ -667,19 +719,33 @@ function InterventionEditor({
     inputs = (
       <>
         {roomField}
-        {field(
-          t("closure_dates"),
-          (x.dates ?? []).join(", "),
-          (v) =>
-            onChange({
-              dates: v
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean),
-            }),
-          "text",
-          { placeholder: "YYYY-MM-DD, YYYY-MM-DD" },
-        )}
+        {(x.dates ?? []).map((date, i, dates) => (
+          <div key={i} className="flex items-end gap-1">
+            {field(
+              t("closure_dates"),
+              date,
+              (v) => onChange({ dates: dates.map((old, n) => (i === n ? v : old)) }),
+              "date",
+            )}
+            {dates.length > 1 && (
+              <button
+                type="button"
+                aria-label={t("remove_closure_date")}
+                className="p-2 text-bad"
+                onClick={() => onChange({ dates: dates.filter((_, n) => i !== n) })}
+              >
+                <Trash2 className="size-4" />
+              </button>
+            )}
+          </div>
+        ))}
+        <button
+          type="button"
+          className="self-end rounded-lg border px-3 py-2 text-sm"
+          onClick={() => onChange({ dates: [...(x.dates ?? []), ""] })}
+        >
+          {t("add_closure_date")}
+        </button>
       </>
     );
   else
@@ -798,7 +864,7 @@ function ScenarioCore({ r }: { r: Preview }) {
           ...Object.entries(core.doctor_demand ?? {}),
           ...Object.entries(core.resource_demand ?? {}),
         ].map(([u, d]) => (
-          <p key={`${u}-${d.status}`} dir="auto">
+          <p key={`${u}-${d.reason_code}`} dir="auto">
             {t(`unit_${u}`)}: {t(`status_${d.status}`)} —{" "}
             {scenarioMessage({ code: d.reason_code, params: d.reason_params }, t)}
           </p>
@@ -823,7 +889,7 @@ function ScenarioCore({ r }: { r: Preview }) {
                   {t("scenario_unit_why_line", {
                     unit,
                     label: t("why_nothing_moved"),
-                    reason: scenarioMessage(d.why_nothing_moved, t),
+                    reason: d.transfer_limit?.[lang] ?? scenarioMessage(d.why_nothing_moved, t),
                   })}
                 </p>
               )}

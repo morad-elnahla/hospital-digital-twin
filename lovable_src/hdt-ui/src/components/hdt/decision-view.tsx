@@ -145,7 +145,7 @@ export function DecisionViewBody({ d, t }: { d: DecisionViewData; t: T }) {
         {!kind && d.no_action_reason && <p className="mt-3 text-sm">{d.no_action_reason}</p>}
         {card.summary && <p className="mt-3 text-sm leading-relaxed">{card.summary}</p>}
         <div className="mt-3 grid gap-3 md:grid-cols-2">
-          {card.assumptions?.length && (
+          {!!card.assumptions?.length && (
             <div>
               <h4 className="mb-1 text-xs font-bold text-muted-foreground">{t("assumptions")}</h4>
               <ul className="list-disc space-y-0.5 ps-4 text-xs" dir="auto">
@@ -155,7 +155,7 @@ export function DecisionViewBody({ d, t }: { d: DecisionViewData; t: T }) {
               </ul>
             </div>
           )}
-          {card.unverified?.length && (
+          {!!card.unverified?.length && (
             <div>
               <h4 className="mb-1 text-xs font-bold text-muted-foreground">{t("not_verified")}</h4>
               <ul className="list-disc space-y-0.5 ps-4 text-xs" dir="auto">
@@ -167,7 +167,7 @@ export function DecisionViewBody({ d, t }: { d: DecisionViewData; t: T }) {
           )}
         </div>
       </Panel>
-      {card.warnings?.length && (
+      {!!card.warnings?.length && (
         <Panel title={t("safety_warnings")} prov="agent">
           <ul className="space-y-2" data-testid="safety-warnings">
             {card.warnings.map((w: string, i: number) => (
@@ -235,7 +235,7 @@ export function DecisionViewBody({ d, t }: { d: DecisionViewData; t: T }) {
           )}
         </Panel>
       </div>
-      {d.reports?.length && (
+      {!!d.reports?.length && (
         <Panel title={t("agent_reports")} prov="agent">
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {d.reports.map((r) => {

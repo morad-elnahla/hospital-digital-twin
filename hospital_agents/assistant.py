@@ -141,6 +141,9 @@ class Assistant:
             if not targets:
                 targets = [u for u, rx in UNITS.items() if re.search(rx, demand)]
             demand = prefix + " " + demand
+            if re.search(r"غياب|غاب|يتغيب|متغيب|absen[ct]|off sick", clean) and re.search(
+                    r"تمريض|ممرض|طبيب|اطباء|دكاترة|دكتور|nurs|doctor|physician", clean):
+                return "staff_absence", unit if len(units) == 1 else None
             if re.search(r"ممرض|تمريض|nurses?|nursing", demand) and not re.search(r"طلب|demand", demand):
                 return "staff_percentage", unit
             if (re.search(r"طلب|ضغط|demand|لو |اذا |what if|زيادة|زودنا|انخفاض|increase|decrease", clean)
@@ -313,6 +316,28 @@ class Assistant:
                                          for e in evidence if e.get("table")))
             answer = (T("Sources for my previous answer", "مصادر الرد السابق") + "\n" + "\n".join(sources) if sources
                       else T("My previous reply didn't use hospital records.", "الرد السابق لم يعتمد على سجلات المستشفى."))
+        elif intent == "staff_absence":
+            nurses = bool(re.search(r"تمريض|ممرض|nurs", clean))
+            doctors = bool(re.search(r"طبيب|اطباء|دكاترة|دكتور|doctor|physician", clean))
+            percentages = conversation.PERCENT.findall(clean)
+            pct = float("".join(percentages[0].split()).replace("٫",".").replace("−","-")) if len(percentages) == 1 else None
+            if not can_preview:
+                answer = T("Your role cannot run previews.", "هذه الصلاحية لا تتيح تشغيل المعاينة.")
+            elif not unit or nurses == doctors or pct is None or not 0 <= pct <= 100:
+                answer = T("Specify one department, one staff role and an absence percentage from 0 to 100.",
+                           "حدّد قسمًا واحدًا وفئة واحدة من الطاقم ونسبة غياب من 0 إلى 100٪.")
+            else:
+                change = {"type":"staff_change", "role":"NURSE" if nurses else "DOCTOR", "unit":unit, "absent_pct":pct}
+                preview = self.app.simulate({"unit":unit, "as_of":selected_time, "interventions":[change]}, persist=False)
+                delta = preview["core"]["staff_delta"].get(unit + (":nurses" if nurses else ":doctors"))
+                role = T("nurses", "التمريض") if nurses else T("doctors", "الأطباء")
+                if delta is None:
+                    answer = T(f"The {pct:g}% absence scenario for {role} in {unit} did not pass the shift constraints. No change was applied.",
+                               f"لم تجتز معاينة غياب {pct:g}٪ من {role} في {unit} قيود الوردية. لم يتغير الطاقم.")
+                else:
+                    answer = T(f"With {pct:g}% absence among {role} in {unit}, the simulated shift loses {abs(delta)} staff after rounding down to whole people. The effect on waiting is unknown.",
+                               f"غياب {pct:g}٪ من {role} في {unit} يعني نقص عدد أفراد الوردية بمقدار {abs(delta)} في المعاينة بعد تقريب الغياب لأسفل. أثره على الانتظار غير معلوم.")
+                evidence.append(self._ev("E1", T("Shift preview","معاينة الوردية"), answer, "isolated scenario preview", selected_time))
         elif intent == "staff_percentage":
             answer = T("Give the department and the number of nurses to add for the shift, for example “What if we add 2 nurses in ER?”",
                        "معاينة الوردية محتاجة اسم القسم وعدد الممرضين الإضافيين. مثلاً «لو زودنا ٢ ممرض في الطوارئ؟».")
@@ -322,15 +347,20 @@ class Assistant:
             if nursing_followup:
                 unit = unit or last.get("unit")
             quantity = re.search(r"[+-]?\d+",message)
+            count = int(quantity[0]) if quantity else None
+            if count is None:
+                if re.search(r"\b(?:ممرضين|ممرضتين|two (?:more )?nurses)\b", clean):
+                    count = 2
+                elif re.search(r"\b(?:ممرض واحد|ممرضة واحدة|one (?:more )?nurse)\b", clean):
+                    count = 1
             if not can_preview:
                 answer = T("Your role cannot run previews.","هذه الصلاحية لا تتيح تشغيل المعاينة.")
-            elif not quantity or not unit:
+            elif count is None or not unit:
                 awaiting_nurses = True
                 answer = T("Which unit and how many additional nurses should I test on the selected shift?", "لأي قسم، وعايز تجرّب إضافة كام ممرض في الوردية المختارة؟")
-            elif not 1 <= int(quantity[0]) <= 1000:
+            elif not 1 <= count <= 1000:
                 answer = T("Choose an addition between 1 and 1000 nurses.", "اختر عددًا للإضافة بين 1 و1000 ممرض.")
             else:
-                count = int(quantity[0])
                 change_request = {"type":"staff_change","unit":unit,"role":"NURSE","delta":count}
                 preview = self.app.simulate({"unit":unit,"as_of":selected_time,"interventions":[change_request]},persist=False)
                 change = preview["core"]["staff_delta"].get(unit+":nurses")
@@ -415,6 +445,10 @@ class Assistant:
                         horizon = 14
                     elif re.search(r"يومين|two days", normalized):
                         horizon = 2
+                    elif re.search(r"\b(?:يوم واحد|لمدة يوم|ليوم|one day|for a day)\b", normalized):
+                        horizon = 1
+                    elif re.search(r"\b(?:اسبوع واحد|لمدة اسبوع|لاسبوع|one week|for a week)\b", normalized):
+                        horizon = 7
                     if not 1 <= horizon <= 30:
                         return {"answer":T("Choose a horizon from 1 to 30 days.","اختر مدة بين يوم و30 يومًا."),"mode":"local","intent":intent,"evidence":[],"notes":[]}
                     months = "يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر".split()
@@ -440,7 +474,16 @@ class Assistant:
                         as_of = self.app.parse_as_of(as_of.isoformat())
                     except (ValueError, RuntimeError, ApiError):
                         return {"answer":T("Choose a valid date in the replay period.","اختر تاريخًا صحيحًا ضمن فترة السجل."),"mode":"local","intent":intent,"notes":[],"evidence":[]}
-                    preview = self.app.simulate({"as_of":as_of.isoformat(),"unit":unit,"multiplier":scale,"horizon":horizon,"language":lang},persist=False)
+                    arrival_request = unit == "ER" and re.search(r"\barrivals?\b|وافدي|الوافد|وصول المرضى", normalized)
+                    if followup and not re.search(r"اسرة|سرير|beds?", normalized) and recent:
+                        arrival_request = arrival_request or recent[-1].get("_arrival_request")
+                    request = {"as_of": as_of.isoformat(), "unit": unit, "multiplier": scale,
+                               "horizon": horizon, "language": lang}
+                    if arrival_request:
+                        request.update(multiplier=1, interventions=[{"type": "er_arrivals_surge", "x": scale}])
+                    preview = self.app.simulate(request, persist=False)
+                    if arrival_request:
+                        preview["_arrival_request"] = True
                     preview = {**preview, "_selection": selection}
                     recent = [p for p in recent if p["as_of"] == preview["as_of"] and "_selection" in p] + [preview]
                     self.previews[user] = recent[-2:]
@@ -452,6 +495,23 @@ class Assistant:
                     as_of = self.app.parse_as_of(preview["as_of"])
                     u = preview["scenario"]["unit"]
                     unit = u
+                    if u == "CLINIC":
+                        moves = len(preview.get("scenario_relevant_actions", []))
+                        text = T(f"Clinic scheduling preview: {moves} proposed appointment moves. This preview does not change bed capacity.",
+                                 f"معاينة جدولة العيادات تقترح تغيير {moves} موعدًا. لا تتغير سعة الأسرّة في هذه المعاينة.")
+                        evidence.append(self._ev(f"E{len(evidence)+1}", u, text, "simulator preview", as_of.isoformat()))
+                        continue
+                    if preview.get("_arrival_request"):
+                        a = preview["core"]["er_arrivals"]
+                        before, after = a["baseline_mean"], a["scenario_mean"]
+                        horizon = preview["scenario"]["horizon"]
+                        if before is None or after is None:
+                            text = T("Insufficient history to estimate ER arrivals.", "السجل غير كافٍ لتقدير عدد وافدي الطوارئ.")
+                        else:
+                            text = T(f"Mean daily ER arrivals over {horizon} days: {before} → {after}. The effect on bed demand and waiting is not calibrated.",
+                                     f"متوسط وافدي الطوارئ يوميًا خلال {horizon} أيام يتغير من {before} إلى {after}. لم تتم معايرة أثر ذلك على طلب الأسرّة أو الانتظار.")
+                        evidence.append(self._ev(f"E{len(evidence)+1}", u, text, "isolated scenario preview", as_of.isoformat()))
+                        continue
                     row = preview["core"]["bed_demand"].get(u,{})
                     if row.get("demand") is None:
                         evidence.append(self._ev(f"E{len(evidence)+1}",u,
@@ -460,14 +520,14 @@ class Assistant:
                         continue
                     days = horizon = preview["scenario"]["horizon"]
                     head = f"{u} ×{preview['scenario']['demand_multiplier']:g}"
-                    line = T(f"{head} over {days} days. Projected demand {row['demand']}, transfer evaluated {row['verified_action_beds']}, remaining shortage {row['residual_shortfall_beds']}.",
-                             f"{head} خلال {days} أيام. الطلب المتوقع {row['demand']}، النقل قيد التقييم {row['verified_action_beds']}، والعجز المتبقي {row['residual_shortfall_beds']}.")
+                    duration = T("1 day", "يوم واحد") if days == 1 else T(f"{days} days", f"{days} أيام" if days <= 10 else f"{days} يومًا")
+                    line = T(f"{head} over {duration}. Projected demand {row['demand']}, transfer evaluated {row['verified_action_beds']}, remaining shortage {row['residual_shortfall_beds']}.",
+                             f"{head} خلال {duration}. الطلب المتوقع {row['demand']}، النقل قيد التقييم {row['verified_action_beds']}، والعجز المتبقي {row['residual_shortfall_beds']}.")
                     review = preview["core"].get("transfer_review")
                     source = "isolated scenario preview"
                     quantity = conversation.bed_count(message)
                     if preview.get("simulation_id"):
                         source = "simulator preview"
-                        duration = T("1 day", "يوم واحد") if days == 1 else T(f"{days} days", f"{days} أيام")
                         label = T("Preview", "معاينة") + f" · {as_of:%Y-%m-%d %H:%M} · {head} · {duration}"
                         line = label + "\n" + T(
                             f"Projected demand {row['demand']}, remaining shortage {row['residual_shortfall_beds']}.",
@@ -519,8 +579,8 @@ class Assistant:
                     elif intent in ("transfer_options","proposed_transfer","constraint_explanation") or conversation.TRANSFER_WORDS.search(conversation.normalized(message)):
                         line += " " + T("No paired transfer comparison is available for these inputs.",
                                         "لا توجد مقارنة نقل محسوبة لهذه المدخلات.")
-                        if row.get("transfer_limit"):
-                            line += " " + row["transfer_limit"][lang]
+                    if not review and row.get("transfer_limit"):
+                        line += " " + row["transfer_limit"][lang]
                     flow = preview["core"].get("er_flow")
                     if flow and not review:
                         w = flow["metrics"]["wait_min"]
@@ -624,7 +684,13 @@ class Assistant:
         td, T = self.app.twin, (lambda en, ar: ar if lang == "ar" else en)
         items: list[tuple[str, str, str, str | None]] = []                    # label, text, table, period
         add = lambda label, text, table, period=None: items.append((label, text, table, period))
-        period = lambda p: f"{p['from']} – {p['to']}"
+        def period(p):
+            if p and p.get("from") and p.get("to") and p["from"] <= p["to"]:
+                return f"{p['from']} – {p['to']}"
+            return None
+
+        no_history = T("There is no complete day of data before the selected time.",
+                       "لا توجد بيانات يوم كامل قبل وقت العرض المحدد.")
         units = [unit] if unit else ["ER", "ICU", "WARD"]
         nm = {"ER": T("ER", "الطوارئ"), "ICU": T("ICU", "العناية المركزة"), "WARD": T("Ward", "القسم الداخلي")}
         if intent in ("free_beds", "occupancy", "staff", "nurse_policy", "beds"):
@@ -822,26 +888,38 @@ class Assistant:
                     add(T(f"{u} forecast", f"توقع {nm[u]}"), T(f"The point forecast peak for {nm[u]} over the next days is {d['peak_forecast_upper_pct']:.1f}% occupancy. A calibrated prediction interval is unavailable.",
                         f"ذروة التوقع النقطي لـ{nm[u]} خلال الأيام القادمة {d['peak_forecast_upper_pct']:.1f}٪ إشغال. فترة التوقع المعايرة غير متاحة."), "daily_metrics", None)
             unmet = self.app._alerts_for(as_of)["unmet"]
+            incomplete = any(cap["units"][u]["peak_forecast_upper_pct"] is None for u in units)
             add(T("Capacity check", "فحص السعة"), (T("The agents found a shortfall: " + ", ".join(f"{k} {v}" for k, v in unmet.items()) + ".", "وجد الوكلاء عجزًا: " + "، ".join(f"{k} {v}" for k, v in unmet.items()) + ".") if unmet
+                else T("Insufficient forecast data to rule out a shortfall.", "بيانات التوقع غير كافية لاستبعاد وجود عجز.") if incomplete
                 else T("No bed shortfall is forecast at the baseline.", "لا يوجد عجز متوقع في الأسرة في الوضع الأساسي.")), "agents baseline run", as_of.isoformat())
         elif intent == "er":
             cap = insights.capacity(td, as_of)["units"]["ER"]
             f = cap["flow"]
+            if any(not f[key] or f[key][-1] is None for key in ("wait_avg_history", "wait_p90_history", "arrivals_history")):
+                reason = no_history if as_of.date().isoformat() <= td.first_day else T(
+                    "ER waiting or arrival data is incomplete for the last day.",
+                    "بيانات انتظار الطوارئ أو أعداد الوافدين غير مكتملة لليوم السابق.")
+                return [self._ev("E1", T("ER waiting", "انتظار الطوارئ"), reason, "daily_metrics", as_of.isoformat())]
             add(T("ER waiting", "انتظار الطوارئ"), T(f"On the last complete day the ER averaged {f['wait_avg_history'][-1]} {plural(f['wait_avg_history'][-1], 'minute')} of waiting (90th percentile {f['wait_p90_history'][-1]}) with {int(f['arrivals_history'][-1])} arrivals.",
                 f"في آخر يوم كامل بلغ متوسط الانتظار في الطوارئ {f['wait_avg_history'][-1]} دقيقة (النسبة المئوية ٩٠: {f['wait_p90_history'][-1]}) مع {int(f['arrivals_history'][-1])} وافدًا."), "daily_metrics", None)
-            busiest = max(range(24), key=lambda h: f["arrivals_by_hour"][h])
-            add(T("ER arrivals by hour", "الوافدون حسب الساعة"), T(f"Arrivals peak around {busiest:02d}:00, about {f['arrivals_by_hour'][busiest]} patients per hour on average.", f"تبلغ ذروة الوافدين قرابة الساعة {busiest:02d}:00 بمتوسط {f['arrivals_by_hour'][busiest]} مريض في الساعة."), "visits", period(f["window"]))
-            add(T("ER outcomes", "نتائج الطوارئ"), T(f"{f['left_without_being_seen_pct']}% of ER visits ended with the patient leaving before being seen.", f"{f['left_without_being_seen_pct']}٪ من زيارات الطوارئ انتهت بمغادرة المريض قبل الفحص."), "visits", period(f["window"]))
+            if f["visits_in_window"]:
+                busiest = max(range(24), key=lambda h: f["arrivals_by_hour"][h])
+                add(T("ER arrivals by hour", "الوافدون حسب الساعة"), T(f"Arrivals peak around {busiest:02d}:00, about {f['arrivals_by_hour'][busiest]} patients per hour on average.", f"تبلغ ذروة الوافدين قرابة الساعة {busiest:02d}:00 بمتوسط {f['arrivals_by_hour'][busiest]} مريض في الساعة."), "visits", period(f["window"]))
+                add(T("ER outcomes", "نتائج الطوارئ"), T(f"{f['left_without_being_seen_pct']}% of ER visits ended with the patient leaving before being seen.", f"{f['left_without_being_seen_pct']}٪ من زيارات الطوارئ انتهت بمغادرة المريض قبل الفحص."), "visits", period(f["window"]))
         elif intent == "staff":
             s = insights.staff(td, as_of)
             on = {(x["unit"], x["kind"]): x["count"] for x in s["on_shift_now"]}
             for u in units:
                 add(T(f"{u} staff", f"طاقم {nm[u]}"), T(f"{nm[u]} has {on.get((u, 'nurses'), 0)} {plural(on.get((u, 'nurses'), 0), 'nurse')} and {on.get((u, 'doctors'), 0)} {plural(on.get((u, 'doctors'), 0), 'doctor')} on shift at this moment.", f"في {nm[u]} {on.get((u, 'nurses'), 0)} ممرض و{on.get((u, 'doctors'), 0)} طبيب في الوردية في هذه اللحظة."), "staff_shifts", as_of.isoformat())
-            add(T("Overtime", "العمل الإضافي"), T(f"Overtime on the last complete day was {s['overtime_hours']['values'][-1]} {plural(s['overtime_hours']['values'][-1], 'hour')}.", f"بلغ العمل الإضافي في آخر يوم كامل {s['overtime_hours']['values'][-1]} ساعة."), "daily_metrics", period(s["history_period"]))
-            top = max(s["workload_by_unit"], key=lambda w: w["mean_pct"])
-            add(T("Workload", "الحمل"), T(f"The most loaded department by contracted hours is {top['unit']} at {top['mean_pct']}% on average; {top['at_or_above_90_pct']} staff are at 90% or more.", f"أكثر الأقسام حملًا بحسب الساعات التعاقدية هو {top['unit']} بمتوسط {top['mean_pct']}٪ ويوجد {top['at_or_above_90_pct']} من الطاقم عند ٩٠٪ أو أكثر."), "staff, staff_shifts", None)
+            if as_of.date().isoformat() > td.first_day and s["overtime_hours"]["values"][-1] is not None:
+                add(T("Overtime", "العمل الإضافي"), T(f"Overtime on the last complete day was {s['overtime_hours']['values'][-1]} {plural(s['overtime_hours']['values'][-1], 'hour')}.", f"بلغ العمل الإضافي في آخر يوم كامل {s['overtime_hours']['values'][-1]} ساعة."), "daily_metrics", period(s["history_period"]))
+            top = max(s["workload_by_unit"], key=lambda w: w["mean_pct"], default=None)
+            if top and as_of.date().isoformat() > td.first_day:
+                add(T("Workload", "الحمل"), T(f"The most loaded department by contracted hours is {top['unit']} at {top['mean_pct']}% on average; {top['at_or_above_90_pct']} staff are at 90% or more.", f"أكثر الأقسام حملًا بحسب الساعات التعاقدية هو {top['unit']} بمتوسط {top['mean_pct']}٪ ويوجد {top['at_or_above_90_pct']} من الطاقم عند ٩٠٪ أو أكثر."), "staff, staff_shifts", None)
         elif intent == "or":
             o = insights.operating_rooms(td, as_of)
+            if as_of.date().isoformat() <= td.first_day:
+                return [self._ev("E1", T("OR activity", "حركة العمليات"), no_history, "surgeries", as_of.isoformat())]
             if re.search(r"كام|كم |عدد|how many|count|number of", message, re.I) and re.search(r"تاخ|اتلغ|ملغا|الغيت|delay|cancel", conversation.normalized(message)):
                 counts = o["status_counts"]
                 total, delayed, cancelled = o["surgeries_in_window"], counts.get("DELAYED",0), counts.get("CANCELLED",0)
@@ -849,21 +927,35 @@ class Assistant:
                 text = T(f"{window}: of {total} planned surgeries, {delayed} were delayed and {cancelled} cancelled.",
                          f"خلال الفترة {window} تأخرت {delayed} عملية وأُلغيت {cancelled} من أصل {total} عملية مخططة.")
                 return [self._ev("E1", T("OR activity", "حركة العمليات"), text, "surgeries", window)]
-            add(T("OR rates", "معدلات العمليات"), T(f"Over the period {o['delay_rate_pct']}% of planned surgeries were delayed and {o['cancel_rate_pct']}% cancelled, with an expected margin of {o['cancelled_expected_margin_egp']:,.0f} EGP on the cancelled cases.",
+            if not o["surgeries_in_window"]:
+                add(T("OR rates", "معدلات العمليات"), T("No planned operations in this period to calculate rates.", "لا توجد عمليات مخططة خلال الفترة لحساب المعدلات."), "surgeries", period(o["history_period"]))
+            else:
+                add(T("OR rates", "معدلات العمليات"), T(f"Over the period {o['delay_rate_pct']}% of planned surgeries were delayed and {o['cancel_rate_pct']}% cancelled, with an expected margin of {o['cancelled_expected_margin_egp']:,.0f} EGP on the cancelled cases.",
                 f"خلال الفترة تأخرت {o['delay_rate_pct']}٪ من العمليات المخططة وأُلغيت {o['cancel_rate_pct']}٪ بهامش متوقع {o['cancelled_expected_margin_egp']:,.0f} جنيه للحالات الملغاة."), "surgeries", period(o["history_period"]))
-            add(T("OR utilisation", "استخدام الغرف"), T(f"OR utilisation on the last complete day was {o['utilisation_history_pct'][-1]}%.", f"بلغ استخدام غرف العمليات في آخر يوم كامل {o['utilisation_history_pct'][-1]}٪."), "daily_metrics", None)
+            if o["utilisation_history_pct"][-1] is not None:
+                add(T("OR utilisation", "استخدام الغرف"), T(f"OR utilisation on the last complete day was {o['utilisation_history_pct'][-1]}%.", f"بلغ استخدام غرف العمليات في آخر يوم كامل {o['utilisation_history_pct'][-1]}٪."), "daily_metrics", None)
             add(T("Booked ahead", "المحجوز قادمًا"), T(f"{sum(o['upcoming']['bookings'])} {plural(sum(o['upcoming']['bookings']), 'surgery', 'surgeries')} {plural(sum(o['upcoming']['bookings']), 'is', 'are')} booked after this moment, {sum(o['upcoming']['movable_elective'])} of them elective.", f"يوجد {sum(o['upcoming']['bookings'])} عملية محجوزة بعد هذه اللحظة منها {sum(o['upcoming']['movable_elective'])} اختيارية."), "surgeries", None)
         elif intent == "forecast":
             f = insights.forecasts(td, as_of)
             wanted = {"ICU": "icu_occ", "WARD": "ward_occ", "ER": "er_wait"}.get(unit or "", None)
+            missing = []
             for s in f["series"]:
                 if wanted and s["key"] != wanted:
                     continue
                 r = s["rolling"]
                 chosen = s["selected_model"] or "weekday_mean"
                 score = r["methods"].get(chosen, {})
+                if score.get("mae") is None or score.get("wape") is None:
+                    missing.append(s["title"])
+                    continue
                 add(T(s["title"], s["title"]), T(f"{s['title']}: over the rolling-origin validation window the selected method was {chosen.replace('_', ' ')} (MAE {score.get('mae')}, WAPE {score.get('wape')}). Trend-seasonal is used only when both beat weekday mean. No calibrated prediction interval is available.",
                     f"{s['title']}: خلال نافذة التحقق المتحرك كانت الطريقة المختارة {chosen.replace('_', ' ')} (متوسط الخطأ المطلق {score.get('mae')} وWAPE {score.get('wape')}). لا يُستخدم النموذج الموسمي إلا إذا تفوق في كليهما على متوسط يوم الأسبوع. فترة التوقع المعايرة غير متاحة."), s["table"], period(r["window"]))
+            if missing:
+                detail = " (" + ", ".join(missing) + ")" if items else ""
+                add(T("Forecast accuracy", "دقة التوقعات"), T(
+                    "Not enough validation data to report both MAE and WAPE" + detail + ".",
+                    "بيانات التحقق غير كافية لعرض متوسط الخطأ المطلق وWAPE معًا" + detail + "."),
+                    "daily_metrics", as_of.isoformat())
         elif intent in ("attention", "recommend"):
             al = self.app._alerts_for(as_of)
             if intent == "attention":

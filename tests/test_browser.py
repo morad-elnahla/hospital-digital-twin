@@ -362,10 +362,54 @@ class Browser(unittest.TestCase):
         fingerprint = self.set_transfer_policies(page, 5)
         self.assertEqual(self.scenario(page)["policy_fp"][:12], fingerprint)
         expect(page.locator("main section[aria-live]")).to_contain_text("Remaining projected shortage · 9")
-        page.get_by_role("button", name="Create decision for approval").click()
+        self.assertEqual(page.get_by_role("button", name="Create decision for approval").count(), 0)
+        page.get_by_role("button", name="Record escalation").click()
         page.wait_for_url("**/#/decisions")
         self.visit(page, "assistant")
         self.assertIn("0 beds moved", self.ask(page, "Did that transfer cover the shortage?"))
+
+    def test_intervention_modes_and_clinic_preview(self):
+        page, _ = self.open(1366, "en")
+        self.visit(page, "simulator")
+        page.locator("header input[type=datetime-local]").fill("2026-10-14T08:00")
+        def preview():
+            with page.expect_response(lambda r: r.url.endswith("/api/simulate")) as event:
+                page.get_by_role("button", name=re.compile(r"^Run preview(?: again)?$")).click()
+            self.assertEqual(event.value.status, 200, event.value.text()[:300])
+            return event.value.json()
+
+        page.locator("#intervention-type").select_option("staff_change")
+        page.get_by_role("button", name="Add intervention").click()
+        page.get_by_role("combobox", name="Staff role").select_option("DOCTOR")
+        page.get_by_role("combobox", name="Change type").select_option("absence")
+        page.get_by_role("spinbutton", name="Absence (%)").fill("25")
+        result = preview()
+        change = result["scenario"]["interventions"][0]
+        self.assertEqual(change["absent_pct"], 25)
+        self.assertNotIn("delta", change)
+        self.assertLessEqual(result["core"]["staff_delta"]["ICU:doctors"], 0)
+        expect(page.locator("main")).to_contain_text("Simulated shift change")
+
+        page.locator('main select:has(option[value="or_closed"]):not(#intervention-type)').select_option("or_closed")
+        page.get_by_role("button", name="Add date").click()
+        page.locator('main input[type="date"]').last.fill("2026-10-15")
+        result = preview()
+        self.assertEqual(result["scenario"]["interventions"], [
+            {"type":"or_closed", "or_id":None, "dates":["2026-10-14","2026-10-15"]}])
+        expect(page.locator("main")).to_contain_text("OR slots removed from the preview")
+
+        page.locator("main select").first.select_option("CLINIC")
+        result = preview()
+        self.assertEqual(result["scenario"]["interventions"], [])
+        self.assertGreater(len(result["scenario_relevant_actions"]), 0)
+        expect(page.locator("main section[aria-live]")).to_contain_text("Proposed appointment moves")
+
+    def test_first_day_preview_shows_missing_baseline(self):
+        page, _ = self.open(390, "en")
+        self.visit(page, "simulator")
+        page.locator("header input[type=datetime-local]").fill("2025-04-23T00:00")
+        page.get_by_role("button", name="Run preview", exact=True).click()
+        expect(page.locator("main section[aria-live]")).to_contain_text("No weekday-mean baseline", timeout=90000)
 
     def test_d_chat_in_both_languages(self):
         for lang, questions in (

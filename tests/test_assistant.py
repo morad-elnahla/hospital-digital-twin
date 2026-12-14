@@ -34,6 +34,17 @@ class AssistantTests(unittest.TestCase):
     def ask(self, text, lang="en"):
         return self.app.assistant_ask({"message": text, "as_of": AS_OF, "language": lang}, self.user)
 
+    def test_first_day_reports_missing_history_without_making_up_rates(self):
+        for message, expected in (("انتظار الطوارئ قد إيه؟", "لا توجد بيانات يوم كامل"),
+                                  ("ما مدى دقة التوقعات؟", "بيانات التحقق غير كافية"),
+                                  ("كام عملية اتأخرت؟", "لا توجد بيانات يوم كامل")):
+            self.app.assistant_reset(self.user)
+            reply = self.app.assistant_ask({"message": message, "language": "ar",
+                "as_of": self.app.twin.first_day + "T08:00:00"}, self.user)
+            self.assertIn(expected, reply["answer"])
+            self.assertNotIn("None", reply["answer"])
+            self.assertTrue(reply["evidence"])
+
     def test_works_without_a_key_and_says_where_every_number_comes_from(self):
         out = self.ask("How is ICU occupancy?")
         self.assertEqual((out["mode"], out["intent"], out["unit"]), ("local", "beds", "ICU"))

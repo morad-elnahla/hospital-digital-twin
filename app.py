@@ -422,8 +422,11 @@ class UvicornTestServer:
         self.socket.bind((host, port))
         self.socket.listen(128)
         self.server_address = self.socket.getsockname()
+        # A browser may close during an in-flight request. Bound the test
+        # server's drain time so a disconnected client cannot hang teardown.
         self.server = uvicorn.Server(uvicorn.Config(create_app(service), host=host, port=self.server_address[1],
-                                                     log_config=None, access_log=False, lifespan="on"))
+                                                     log_config=None, access_log=False, lifespan="on",
+                                                     timeout_graceful_shutdown=10))
         self.RequestHandlerClass = type("RequestHandlerClass", (), {"app": service})
 
     def serve_forever(self, poll_interval: float = 0.1) -> None:
@@ -434,7 +437,9 @@ class UvicornTestServer:
     def shutdown(self) -> None:
         self.server.should_exit = True
         if self._thread is not None and self._thread is not threading.current_thread():
-            self._thread.join()
+            self._thread.join(timeout=30)
+            if self._thread.is_alive():
+                raise RuntimeError("Ephemeral Uvicorn server did not shut down")
 
     def server_close(self) -> None:
         try:

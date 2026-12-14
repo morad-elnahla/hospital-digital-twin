@@ -15,6 +15,11 @@ def test_agents_reserve_donor_beds_from_the_modified_snapshot():
         preview = app.simulate(body, manager)
         assert preview["before"]["ER"]["beds"] == 11
         assert preview["bed_change"]["WARD"] == 2
+        blocked = app.simulate({**body, "interventions": [
+            {"type": "bed_change", "unit": "ER", "delta": -3}]}, manager, persist=False)
+        row = blocked["core"]["bed_demand"]["WARD"]
+        assert row["donor_headroom_beds"] == 0
+        assert "No verified donor surplus" in row["transfer_limit"]["en"]
         decision = app.run({**body, "simulation_id":preview["simulation_id"]}, manager)
         assert decision["scenario_core"]["bed_demand"]["WARD"]["verified_action_beds"] == 2
         assert not app.applied
@@ -63,6 +68,9 @@ def test_contract_rejects_invalid_ids_ranges_and_time_shapes():
     try:
         for body in (
             {"horizon": 31},
+            {"multiplier": True},
+            {"interventions": [{"type": "or_closed", "dates": ["2026-10-17T00:00:00"]}]},
+            {"unit": "CLINIC", "interventions": [{"type": "bed_change", "unit": "ER", "delta": -1}]},
             {"seed": -1},
             {"interventions": [{"type": "bed_change", "unit": "ICU", "delta": 2.5}]},
             {"interventions": [{"type": "reschedule_surgery", "booking_id": "missing", "target": {}}]},
@@ -73,6 +81,26 @@ def test_contract_rejects_invalid_ids_ranges_and_time_shapes():
                 assert getattr(error, "status", None).value == 400
             else:
                 raise AssertionError(f"invalid scenario accepted: {body}")
+    finally:
+        temp.cleanup()
+
+
+def test_or_closures_match_slots_and_offset_targets_use_replay_time():
+    from datetime import timedelta
+    temp, app, as_of, snapshot = app_and_snapshot()
+    try:
+        slots = [s for s in snapshot.slots if s.key.domain == "OR"]
+        day = slots[0].key.start.date()
+        item = {"type": "or_closed", "dates": [day.isoformat()], "or_id": None}
+        core = app._scenario_core(as_of, app.parse_scenario({"interventions": [item]}), snapshot)
+        assert core["notes"][0]["warning_params"]["slots"] == sum(s.key.start.date() == day for s in slots)
+        booking = next(b for b in snapshot.bookings if b.slot.domain == "OR")
+        start = slots[0].key.start
+        target = {"domain": "OR", "resource_id": slots[0].key.resource_id,
+                  "start": (start - timedelta(hours=2)).isoformat() + "Z"}
+        parsed = app.parse_scenario({"interventions": [
+            {"type": "reschedule_surgery", "booking_id": booking.id, "target": target}]})
+        assert parsed.interventions[0]["target"]["start"] == start.isoformat()
     finally:
         temp.cleanup()
 
