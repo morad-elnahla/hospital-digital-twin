@@ -51,6 +51,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const l = localStorage.getItem("lang");
     if (l === "en" || l === "ar") setLangState(l);
+    // Restore the replay clock in the same render that enables authenticated
+    // requests. Metadata may arrive after the first question or preview.
+    const saved = sessionStorage.getItem("simulationTime");
+    if (saved && /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(:00)?$/.test(saved)) {
+      setMoment(saved);
+    } else if (saved) {
+      sessionStorage.removeItem("simulationTime");
+    }
     setHasToken(!!getToken());
   }, []);
   useEffect(() => {
@@ -135,7 +143,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       logout,
       can: (p) => !!user?.permissions.includes(p),
     }),
-    [lang, setLang, t, mode, asOf, metaQ.data, user, hasToken, login, logout],
+    [lang, setLang, t, mode, asOf, setAsOf, metaQ.data, user, hasToken, login, logout],
   );
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

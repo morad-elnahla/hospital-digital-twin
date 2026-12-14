@@ -404,6 +404,23 @@ class Browser(unittest.TestCase):
         self.assertGreater(len(result["scenario_relevant_actions"]), 0)
         expect(page.locator("main section[aria-live]")).to_contain_text("Proposed appointment moves")
 
+    def test_reloaded_assistant_uses_saved_clock_before_metadata_arrives(self):
+        page, _ = self.open(1366, "en")
+        self.visit(page, "assistant")
+        page.locator("header input[type=datetime-local]").fill("2026-10-14T08:00")
+        pending = []
+        page.route("**/api/meta", lambda route: pending.append(route))
+        try:
+            page.reload()
+            page.locator("main form input").wait_for()
+            with page.expect_request(lambda r: r.url.endswith("/api/assistant") and r.method == "POST") as sent:
+                self.ask(page, "What is ICU occupancy now?")
+            self.assertTrue(pending)
+            self.assertEqual(sent.value.post_data_json["as_of"], "2026-10-14T08:00:00")
+        finally:
+            for route in pending:
+                route.continue_()
+
     def test_first_day_preview_shows_missing_baseline(self):
         page, _ = self.open(390, "en")
         self.visit(page, "simulator")
