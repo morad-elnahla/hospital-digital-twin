@@ -20,6 +20,7 @@ from . import conversation
 import asyncio
 import json
 import re
+from contextlib import closing
 from datetime import datetime
 from typing import Any
 
@@ -147,6 +148,9 @@ class Assistant:
                 if len(targets) > 1:
                     return "ambiguous_demand", None
                 return "what_if", targets[0] if targets else unit
+        if not percent and not re.search(INTENTS[0][1], m) and (
+                conversation.NO_TRANSFER.search(clean) or conversation.bed_count(clean) == 0):
+            return "proposed_transfer", last.get("unit") if last else unit
         if previous in ("what_if", "transfer_options", "decision_impact", "proposed_transfer", "constraint_explanation"):
             if re.fullmatch(r"(?:طب |طيب |و)?(?:ليه|وليه|why|why so)[ ؟?!.]*", clean) and previous != "decision_impact":
                 return "constraint_explanation", last.get("unit")
@@ -183,7 +187,7 @@ class Assistant:
             return "constraint_explanation",unit
         if re.search(r"ولو نقلنا|لو نقلنا|if we (?:move|transfer)",m):
             return ("feasibility" if sum(bool(re.search(rx,m)) for rx in UNITS.values())>=2 else "proposed_transfer"),unit
-        if re.search(r"what if|what happens if|لو .*زاد|لو .*قل|لو .*نقص|تضاعف|doubles?|(?:increase|decrease|reduce).*[%٪]",m):
+        if re.search(r"what if|what happens if|لو .*زاد|لو .*\bقل\b|لو .*نقص|تضاعف|doubles?|(?:increase|decrease|reduce).*[%٪]",m):
             return "what_if",unit
         if last and last.get("awaiting_scenario") and (unit or re.search(r"[٪%]",m)):
             return "what_if", unit
@@ -223,24 +227,49 @@ class Assistant:
             unit = last["unit"]
         return intent or "unknown", unit
 
+    def _selected_preview(self, simulation_id, selected_time):
+        path = getattr(self.app.twin.t, "path", None)
+        if not path:
+            return None
+        with closing(sql_connect(path)) as db:
+            hit = db.execute("SELECT results_json FROM simulation_runs WHERE simulation_id=? AND start_time=?",
+                             (simulation_id, selected_time)).fetchone()
+        if not hit:
+            return None
+        preview = json.loads(hit[0])
+        if (preview.get("as_of") == selected_time and preview.get("simulation_id") == simulation_id
+                and preview.get("sandbox_rev") == self.app.store.revision
+                and preview.get("policy_fp") == self.app.policy_fingerprint()):
+            return preview
+        return None
+
     # ── public ──
-    def ask(self, user: str, message: str, as_of: datetime, language: str, decision_id: str | None = None, simulation_id: str | None = None, can_preview: bool = False) -> dict:
+    def ask(self, user: str, message: str, as_of: datetime, language: str, decision_id: str | None = None, simulation_id: str | None = None, can_preview: bool = False, selected_beds: int | None = None) -> dict:
         message = message.strip()[:500]
         lang = language if language in ("ar", "en") else "ar"
         T = lambda en, ar: ar if lang == "ar" else en
         selected_time = as_of.isoformat()
         history = self.history(user)
-        last = history[-1] if history and history[-1].get("selected_time")==selected_time else None
+        # A new selection must not inherit the referent of an older chat or another tab.
+        if decision_id:
+            simulation_id = None
+        if not simulation_id:
+            selected_beds = None
+        selection = (selected_time, simulation_id, decision_id, selected_beds)
+        last = history[-1] if history and tuple(history[-1].get(key) for key in (
+            "selected_time", "simulation_id", "decision_id", "selected_beds")) == selection else None
         intent, unit = self.route(message, last)
+        clean = conversation.normalized(message)
+        if simulation_id and intent == "unknown" and re.search(
+                r"السرير ده|الخيار ده|المعاين[ةه]|this (?:transfer|option|preview|bed)", clean):
+            intent = "proposed_transfer"
         record = None
-        if intent in ("decision_impact", "undo_preview", "sandbox_state", "approval"):
-            history_id = last.get("subject_id") if last and last.get("decision_id")==decision_id else None
-            record = conversation.transfer_record(self.app.store.records, message, decision_id, history_id)
         evidence: list[dict] = []
         notes: list[str] = []
         validation_failures: list[dict] = []
         mode, answer = "local", ""
         awaiting_scenario = False
+        chat_preview = False
         horizon = 7
         quantity = None
         if intent == "unknown" and llm.config()["configured"] and not re.search(r"patient|مريض|اسم|هوية",message,re.I):
@@ -257,13 +286,20 @@ class Assistant:
                 intent="decision_impact"
             else:
                 intent="unknown"
-        if record is None and intent in ("decision_impact","undo_preview","sandbox_state","approval"):
-            record = conversation.transfer_record(self.app.store.records, message, decision_id, None)
+        explicit_history = bool(conversation.LATEST.search(clean) and conversation.REFERENCE.search(clean))
+        if simulation_id and not explicit_history:
+            if intent in ("decision_impact", "transfer_result") or (
+                    intent in ("recommend", "unknown", "beds", "what_if") and
+                    not conversation.PERCENT.search(clean) and not re.search(r"طلب|demand", clean) and
+                    re.search(r"بالنقل|السرير ده|الخيار ده|المعاين[ةه]|this (?:transfer|option|preview|bed)", clean)):
+                intent = "proposed_transfer"
+        if intent in ("decision_impact","undo_preview","sandbox_state","approval") and (not simulation_id or explicit_history):
+            record = conversation.transfer_record(self.app.store.records, message, decision_id,
+                                                  last.get("subject_id") if last else None, selected_time)
         if intent == "recommend" and not re.search(r"agents?|وكلاء|الوكلاء", message, re.I) and (
                 simulation_id or decision_id or (last and last.get("intent") in ("what_if","transfer_options"))):
             intent = "transfer_options"
-        nursing_followup = (history and history[-1].get("awaiting_nurses")
-                            and history[-1].get("selected_time") == selected_time
+        nursing_followup = (last and last.get("awaiting_nurses")
                             and bool(re.fullmatch(r"[\s\w+؟?.-]{1,80}", message))
                             and re.search(r"\d+", message) and intent in ("unknown", "nurse_scenario", "staff", "er", "beds"))
         awaiting_nurses = False
@@ -284,7 +320,7 @@ class Assistant:
         elif intent == "nurse_scenario" or nursing_followup:
             intent = "nurse_scenario"
             if nursing_followup:
-                unit = unit or history[-1].get("unit")
+                unit = unit or last.get("unit")
             quantity = re.search(r"[+-]?\d+",message)
             if not can_preview:
                 answer = T("Your role cannot run previews.","هذه الصلاحية لا تتيح تشغيل المعاينة.")
@@ -318,26 +354,24 @@ class Assistant:
             answer = T("You're welcome! What else would you like to check?", "العفو! تحب نراجع حاجة تانية؟")
         elif intent in ("what_if","compare","constraint_explanation","proposed_transfer","transfer_options"):
             context_time = selected_time
-            if (intent in ("compare","constraint_explanation","transfer_options","proposed_transfer") and history
-                    and history[-1].get("selected_time")==selected_time):
-                context_time = history[-1].get("as_of", selected_time)
+            if intent in ("compare","constraint_explanation","transfer_options","proposed_transfer") and last:
+                context_time = last.get("as_of", selected_time)
             recent = [p for p in self.previews.get(user,[]) if p["as_of"] == context_time
+                      and p.get("_selection") == selection
                       and p["sandbox_rev"] == self.app.store.revision and p["policy_fp"] == self.app.policy_fingerprint()]
-            continuing_chat = bool(recent and history and history[-1].get("intent") in ("what_if","compare","constraint_explanation","transfer_options","proposed_transfer")
-                                   and history[-1].get("simulation_id")==simulation_id and history[-1].get("decision_id")==decision_id)
+            continuing_chat = bool(recent and last and last.get("chat_preview"))
             if intent in ("constraint_explanation","proposed_transfer","what_if","transfer_options") and (simulation_id or decision_id) and not continuing_chat:
                 recent = []
                 rec = self.app.store.records.get(decision_id,{}) if decision_id else {}
                 if rec.get("as_of") == as_of.isoformat() and rec.get("scenario_core"):
                     record = rec
                 elif simulation_id:
-                    from contextlib import closing
-                    with closing(sql_connect(self.app.twin.t.path)) as db:
-                        hit = db.execute("SELECT results_json FROM simulation_runs WHERE simulation_id=? AND start_time=?",(simulation_id,as_of.isoformat())).fetchone()
-                    if hit:
-                        selected = json.loads(hit[0])
-                        if selected.get("sandbox_rev")==self.app.store.revision and selected.get("policy_fp")==self.app.policy_fingerprint():
-                            recent = [selected]
+                    selected = self._selected_preview(simulation_id, selected_time)
+                    if selected:
+                        recent = [selected]
+                    elif intent != "what_if":
+                        answer = T("That preview is no longer valid for this time, capacity or policy. Run the preview again.",
+                                   "المعاينة دي غير متاحة أو مبقتش مطابقة للوقت أو السعة أو السياسات الحالية. شغّل المعاينة من جديد.")
             if intent in ("constraint_explanation","transfer_options","proposed_transfer") and not recent and not (decision_id or simulation_id):
                 records = [r for r in self.app.store.records.values() if r.get("as_of") == context_time and (r.get("scenario_core") or {}).get("transfer_review")]
                 if records:
@@ -407,12 +441,14 @@ class Assistant:
                     except (ValueError, RuntimeError, ApiError):
                         return {"answer":T("Choose a valid date in the replay period.","اختر تاريخًا صحيحًا ضمن فترة السجل."),"mode":"local","intent":intent,"notes":[],"evidence":[]}
                     preview = self.app.simulate({"as_of":as_of.isoformat(),"unit":unit,"multiplier":scale,"horizon":horizon,"language":lang},persist=False)
-                    recent = [p for p in recent if p["as_of"] == preview["as_of"]] + [preview]
+                    preview = {**preview, "_selection": selection}
+                    recent = [p for p in recent if p["as_of"] == preview["as_of"] and "_selection" in p] + [preview]
                     self.previews[user] = recent[-2:]
             if intent == "compare" and len(recent)<2:
                 answer = T("Which two demand scenarios should I compare? Give the unit and increase for each.", "عايز تقارن أنهي سيناريوهين؟ حدد القسم ونسبة الزيادة لكل واحد.")
             if not answer:
                 for preview in (recent[-2:] if intent=="compare" else recent[-1:]):
+                    chat_preview = "_selection" in preview
                     as_of = self.app.parse_as_of(preview["as_of"])
                     u = preview["scenario"]["unit"]
                     unit = u
@@ -422,12 +458,20 @@ class Assistant:
                             T(f"No demand estimate is available for {u}.",f"لا يتوفر تقدير طلب لقسم {u}."),
                             "scenario preview",as_of.isoformat()))
                         continue
-                    days = preview["scenario"]["horizon"]
+                    days = horizon = preview["scenario"]["horizon"]
                     head = f"{u} ×{preview['scenario']['demand_multiplier']:g}"
                     line = T(f"{head} over {days} days. Projected demand {row['demand']}, transfer evaluated {row['verified_action_beds']}, remaining shortage {row['residual_shortfall_beds']}.",
                              f"{head} خلال {days} أيام. الطلب المتوقع {row['demand']}، النقل قيد التقييم {row['verified_action_beds']}، والعجز المتبقي {row['residual_shortfall_beds']}.")
                     review = preview["core"].get("transfer_review")
                     source = "isolated scenario preview"
+                    quantity = conversation.bed_count(message)
+                    if preview.get("simulation_id"):
+                        source = "simulator preview"
+                        duration = T("1 day", "يوم واحد") if days == 1 else T(f"{days} days", f"{days} أيام")
+                        label = T("Preview", "معاينة") + f" · {as_of:%Y-%m-%d %H:%M} · {head} · {duration}"
+                        line = label + "\n" + T(
+                            f"Projected demand {row['demand']}, remaining shortage {row['residual_shortfall_beds']}.",
+                            f"الطلب المتوقع {row['demand']}، والعجز المتبقي {row['residual_shortfall_beds']}.")
                     if preview.get("source_id"):
                         source = "saved decision / " + record["status"]
                         line = T("Saved comparison", "المقارنة المحفوظة") + " · " + line
@@ -445,12 +489,30 @@ class Assistant:
                             evidence.append(self._ev(f"E{len(evidence)+1}",u,line,source,as_of.isoformat()))
                             source = "saved transfer comparison"
                             line = T("Original alternatives before applying that decision", "البدائل المحفوظة قبل تطبيق القرار")
-                    quantity = conversation.bed_count(message)
                     if review:
-                        if quantity is None and intent == "transfer_options" and re.search(r"انتظار|طوابير|طابور|عجز|queues?|wait|shortage", message, re.I):
+                        detail_followup = intent == "constraint_explanation" or (
+                            intent == "transfer_options" and re.search(r"انتظار|طوابير|طابور|عجز|queues?|wait|shortage", clean))
+                        if quantity is None and detail_followup:
                             quantity = (last or {}).get("quantity")
+                        if quantity is None and (intent == "proposed_transfer" or detail_followup):
+                            if preview.get("simulation_id"):
+                                quantity = selected_beds
                             if quantity is None:
                                 quantity = review.get("selected_beds", review.get("review_quantity"))
+                        # A reviewed quantity may be smaller than the maximum feasible move.
+                        # Never prefix its outcome with the maximum move's residual shortage.
+                        if quantity is not None and source in ("simulator preview", "isolated scenario preview") and intent != "compare":
+                            if not preview.get("simulation_id"):
+                                label = f"{head} · {as_of:%Y-%m-%d %H:%M}"
+                            line = label + "\n" + option_text(review, quantity, lang)
+                            if intent == "what_if" or re.search(r"بدائل|خيارات|alternatives|options", clean):
+                                line += "\n" + comparison_text(review, lang)
+                            elif any(o["beds"] == quantity for o in review["options"]) and (quantity or intent == "constraint_explanation"):
+                                line += "\n" + review["summary"][lang]
+                            line += "\n" + T("Exploratory estimates. No transfer was applied by this preview.",
+                                             "تقديرات استكشافية. المعاينة لم تنفّذ أي نقل.")
+                            evidence.append(self._ev(f"E{len(evidence)+1}",u,line,source,as_of.isoformat()))
+                            continue
                         if quantity is not None and intent in ("what_if", "proposed_transfer", "transfer_options"):
                             line += "\n" + option_text(review, quantity, lang)
                         line += "\n" + comparison_text(review, lang)
@@ -510,7 +572,8 @@ class Assistant:
                "suggestions": SUGGESTIONS[lang] if intent in ("unknown", "actions", "clinical","help") else [], "as_of": as_of.isoformat()}
         self._remember(user, role="user", text=message, intent=intent, unit=unit)
         self._remember(user, subject_id=record["id"] if record else None, awaiting_nurses=awaiting_nurses, simulation_id=simulation_id, decision_id=decision_id, selected_time=selected_time, as_of=as_of.isoformat(), awaiting_scenario=awaiting_scenario, role="assistant", text=answer, intent=intent, unit=unit,
-                       horizon=horizon, quantity=quantity if intent in ("what_if", "proposed_transfer", "transfer_options") else None,
+                       selected_beds=selected_beds, chat_preview=chat_preview,
+                       horizon=horizon, quantity=quantity if intent in ("what_if", "proposed_transfer", "transfer_options", "constraint_explanation") else None,
                        evidence=[{k:v for k,v in item.items() if k != "text"} for item in evidence], mode=mode, suggestions=out["suggestions"])
         return out
 
@@ -709,17 +772,11 @@ class Assistant:
                 selected = self.app.store.records.get(decision_id, {})
                 rec = selected if selected.get("as_of") == as_of.isoformat() else {}
             elif simulation_id:
-                import sqlite3
-                from contextlib import closing
-                path = getattr(td.t, "path", None)
                 rec = {}
-                if path:
-                    with closing(sql_connect(path)) as conn:
-                        hit = conn.execute("SELECT results_json FROM simulation_runs WHERE simulation_id=? AND start_time=?", (simulation_id, as_of.isoformat())).fetchone()
-                    if hit:
-                        preview = json.loads(hit[0])
-                        rec = {"status": "PREVIEW", "scenario_core": preview.get("core"), "scenario": preview.get("scenario", {}),
-                               "rejected": preview.get("decision", {}).get("rejected", [])}
+                preview = self._selected_preview(simulation_id, as_of.isoformat())
+                if preview:
+                    rec = {"status": "PREVIEW", "scenario_core": preview.get("core"), "scenario": preview.get("scenario", {}),
+                           "rejected": preview.get("decision", {}).get("rejected", [])}
             u = rec.get("scenario", {}).get("unit")
             row = (rec.get("scenario_core") or {}).get("bed_demand", {}).get(u, {})
             moved, left = row.get("verified_action_beds", 0), row.get("residual_shortfall_beds")

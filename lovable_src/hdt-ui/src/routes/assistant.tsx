@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bot, Send, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { assistantContext } from "@/lib/assistant-context";
 import { useApp, useHdt } from "@/lib/app-state";
 import { cn } from "@/lib/utils";
 import { Empty, PageHead, Panel } from "@/components/hdt/kit";
@@ -106,8 +107,7 @@ function Assistant() {
         message: q,
         as_of: asOf,
         language: lang,
-        decision_id: sessionStorage.getItem("selectedDecision"),
-        simulation_id: sessionStorage.getItem("selectedSimulation"),
+        ...assistantContext(),
       });
       await client.cancelQueries({ queryKey: ["hdt", mode, "/api/assistant"] });
       void client.invalidateQueries({

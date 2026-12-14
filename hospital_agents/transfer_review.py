@@ -115,11 +115,25 @@ def option_text(review, quantity, lang):
                            ("queue", "ذروة الطابور" if arabic else "peak queue")):
             metric = row.get(key)
             if metric:
-                metrics.append(f"{label} {metric['before']:.1f} → {metric['after']:.1f}")
+                before, after = f"{metric['before']:.1f}", f"{metric['after']:.1f}"
+                if not quantity:
+                    metrics.append(f"{label} {after}")
+                elif arabic:
+                    metrics.append(f"{label} من {before} إلى {after}")
+                else:
+                    metrics.append(f"{label} {before} → {after}")
         if row.get("shortage_before") is not None and row.get("shortage_after") is not None:
-            metrics.append(("العجز " if arabic else "shortage ") + f"{row['shortage_before']} → {row['shortage_after']}")
+            before, after = row["shortage_before"], row["shortage_after"]
+            if before != after:
+                metrics.append(f"العجز من {before} إلى {after}" if arabic else f"shortage {before} → {after}")
+            elif unit == review["receiver"] or after:
+                metrics.append(f"العجز المتبقي {after}" if arabic else f"remaining shortage {after}")
         if metrics:
-            lines.append(name + " · " + "، ".join(metrics))
+            lines.append(name + " · " + ("، " if arabic else ", ").join(metrics))
+    if option.get("worsening"):
+        names = {"ER": "الطوارئ", "WARD": "القسم الداخلي"}
+        units = "، ".join(names.get(u,u) for u in option["worsening"]) if arabic else ", ".join(option["worsening"])
+        lines.append(f"الانتظار أو الطابور بيزيد في {units}." if arabic else f"Longer wait or queue in {units}.")
     return "\n".join(lines)
 
 

@@ -286,6 +286,40 @@ class Browser(unittest.TestCase):
         self.assertIn(f"الإجمالي {sum(caps.values())}",current)
         self.assertIn("الطوارئ 9",current)
         self.assertIn("القسم الداخلي 39",current)
+        # The Oct 17 transfer is applied. A new preview on Oct 14 must never use
+        # its results, even when the assistant has a recent decision in history.
+        self.visit(arabic, "simulator")
+        arabic.locator("header input[type=datetime-local]").fill("2026-10-14T08:00")
+        arabic.locator('main input[type=number][max="30"]').fill("1")
+        arabic.locator("main select").first.select_option("WARD")
+        mult = arabic.locator('main input[step="0.01"][type=number]')
+        mult.fill("1.5")
+        mult.press("Tab")
+        with arabic.expect_response(lambda r: r.url.endswith("/api/simulate")) as run:
+            arabic.get_by_role("button", name="شغّل المعاينة", exact=True).click()
+        preview = run.value.json()
+        self.assertEqual(preview["scenario"]["horizon"], 1)
+        choices = arabic.locator("main section[aria-live]").first
+        for n in (0, 1):
+            choices.get_by_role("button",name=str(n),exact=True).click()
+        arabic.locator("main").get_by_role("button",name="المساعد",exact=True).click()
+        with arabic.expect_request(lambda r:r.url.endswith("/api/assistant") and r.method == "POST") as sent:
+            impact = self.ask(arabic, "إيه اللي هنكسبه وإيه اللي هنخسره لو نقلنا السرير ده؟ وليه الوكلاء مش بينصحوا بالنقل رغم إن العجز هيقل؟")
+        self.assertEqual(sent.value.post_data_json["simulation_id"], preview["simulation_id"])
+        self.assertEqual(sent.value.post_data_json["selected_beds"], 1)
+        for value in ("2026-10-14", "يوم واحد", "115.7", "176.0", "75.1", "59.0", "من 6 إلى 5", "لا توجد توصية"):
+            self.assertIn(value, impact)
+        self.assertNotIn("179.7", impact)
+        unchanged = self.ask(arabic, "طب لو منقلناش أي سرير، إيه اللي هيحصل؟")
+        for value in ("خيار بدون نقل", "115.7", "75.1", "العجز المتبقي 6"):
+            self.assertIn(value, unchanged)
+        self.assertNotIn("176.0", unchanged)
+        self.visit(arabic, "simulator")
+        choices.get_by_role("button",name="0",exact=True).click()
+        arabic.locator("main").get_by_role("button",name="المساعد",exact=True).click()
+        self.assertIn("خيار بدون نقل", self.ask(arabic, "إيه تأثير الخيار ده؟"))
+        self.assertEqual(A.Handler.app.sandbox()["capacities"], caps)
+        arabic.locator("header input[type=datetime-local]").fill("2026-10-17T08:00")
         self.visit(page, "decisions")
         page.get_by_role("button", name="Roll back the last one").click()
         page.get_by_text("Nothing is applied in the sandbox.", exact=True).wait_for()

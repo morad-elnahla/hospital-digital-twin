@@ -15,6 +15,13 @@ DECREASE = re.compile(
 )
 TRANSFER_WORDS = re.compile(r"نقل|تحويل|حولنا|بدائل|خيارات|transfer|alternatives?|bed move|moving beds")
 BED_COUNT = re.compile(r"(\d+)\s*[- ]*(?:اسر|سرير|beds?)")
+NO_TRANSFER = re.compile(
+    r"(?:م(?:ا)?\s*(?:نقلنا|ننقل|نقل|حولنا|حركنا)ش|(?:بدون|من غير|عدم)\s+(?:ما\s+)?(?:نقل|ننقل|تحويل)|"
+    r"(?:لم|لن)\s+ننقل|(?:صفر|ولا)\s+(?:سرير|اسر)|"
+    r"\b(?:no|zero|without)\s+(?:transfers?\b|moving beds|transferring beds)|"
+    r"\b(?:move|transfer)\s+(?:no|zero)\s+beds?\b|(?:^|\bwhat about )zero beds?\b|"
+    r"\b(?:do not|don['’]t|didn['’]t|not)\s+(?:move|transfer)\b|\b(?:move|transfer)\s+(?:nothing|none)\b)"
+)
 
 
 def demand_scale(text):
@@ -40,11 +47,13 @@ def bed_count(text):
     choice = re.split(r"\b(?:بدل|instead of)\b", m, maxsplit=1)
     if len(choice) == 2 and (new_count := bed_count(choice[0])) is not None:
         return new_count
+    if NO_TRANSFER.search(m):
+        return 0
     if match := BED_COUNT.search(m):
         return int(match[1])
     if re.search(r"\b(?:سريرين|سريران|two beds)\b", m):
         return 2
-    if re.search(r"\b(?:سرير(?:ا)? واحد(?:ا)?|one bed|a bed|نقل سرير|ننقل سرير|نقلنا سرير)\b", m):
+    if re.search(r"\b(?:سرير(?:ا)? واحد(?:ا)?|one bed|a bed|this bed|that bed|السرير ده|نقل سرير|ننقل سرير|نقلنا سرير)\b", m):
         return 1
     return None
 
@@ -119,7 +128,7 @@ def asks_for_history(message):
     return bool(re.search(r"قرار|قرارات|decision|sandbox",m) and re.search(r"how many|count|list|history|show|saved|stored|pending|decisions$|كام|عدد|اعرض|سجل|قائمه|قائمة|محفوظ|معلق", m))
 
 
-def transfer_record(records, message, selected_id, history_id):
+def transfer_record(records, message, selected_id, history_id, as_of=None):
     m = normalized(message)
     amount = bed_count(m)
     def transferred(record):
@@ -134,7 +143,8 @@ def transfer_record(records, message, selected_id, history_id):
                 return records[ref]
         if selected_id and not amount:
             return None
-    candidates = [r for r in records.values() if matches(r)]
+    candidates = [r for r in records.values() if matches(r) and (
+        not as_of or r.get("as_of") == as_of or LATEST.search(m))]
     if re.search(r"نقلنا|لما حولنا|we (?:moved|transferred)",m):
         candidates = [r for r in candidates if r["status"] in ("APPLIED","ROLLED_BACK")]
     return max(candidates, key=lambda r:r.get("seq",0), default=None)

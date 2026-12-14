@@ -341,10 +341,17 @@ class App:
         message = str(body.get("message", "")).strip()
         if not message:
             raise ApiError(HTTPStatus.BAD_REQUEST, "message is required")
+        selected_beds = body.get("selected_beds")
+        if selected_beds is not None and (type(selected_beds) is not int or selected_beds < 0):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "selected_beds must be a non-negative integer")
+        for key in ("decision_id", "simulation_id"):
+            if body.get(key) is not None and not isinstance(body[key], str):
+                raise ApiError(HTTPStatus.BAD_REQUEST, f"{key} must be a string")
         as_of = self.parse_as_of(body.get("as_of"))
         with self.lock:
             out = self.assistant.ask(p.username, message, as_of, str(body.get("language", "ar")),
-                                     body.get("decision_id"), body.get("simulation_id"), can_preview=p.role in ("operations_manager","analyst","clinician"))
+                                     body.get("decision_id"), body.get("simulation_id"), can_preview=p.role in ("operations_manager","analyst","clinician"),
+                                     selected_beds=selected_beds)
         self.log(p.username, "assistant.ask", intent=out["intent"], mode=out["mode"], notes=out["notes"])
         return out
 

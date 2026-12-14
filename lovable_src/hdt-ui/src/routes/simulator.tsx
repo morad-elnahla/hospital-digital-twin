@@ -27,6 +27,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Empty, ErrorBox, PageHead, PageSkeleton, Panel, Pill } from "@/components/hdt/kit";
 import { DecisionView, UnavailableList } from "@/components/hdt/decision-view";
+import { selectPreview, selectSavedDecision } from "@/lib/assistant-context";
 import { DemandMultiplierControl } from "@/components/hdt/demand-multiplier-control";
 
 export const Route = createFileRoute("/simulator")({
@@ -70,7 +71,9 @@ function Simulator() {
   const { t, asOf, setAsOf, lang, can, mode, user } = useApp();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const previous = qc.getQueryData<{ key: string; preview: Preview }>(["manager-preview"]);
+  const previous = qc.getQueryData<{ key: string; preview: Preview; beds?: number }>([
+    "manager-preview",
+  ]);
   const [unit, setUnit] = useState<Unit>(previous?.preview.scenario.unit ?? "ICU");
   const [mult, setMult] = useState(previous?.preview.scenario.demand_multiplier ?? 1.3);
   const [horizon, setHorizon] = useState(previous?.preview.scenario.horizon ?? 7);
@@ -78,7 +81,7 @@ function Simulator() {
   const [interventions, setInterventions] = useState<Intervention[]>(
     previous?.preview.scenario.interventions ?? [],
   );
-  const [selectedBeds, selectBeds] = useState<number>();
+  const [selectedBeds, selectBeds] = useState<number | undefined>(previous?.beds);
   const [previewKey, setPreviewKey] = useState<string | null>(previous?.key ?? null);
   const rooms = useHdt<OperatingRooms>("or").data?.by_room ?? [];
   const drafts = useQuery({
@@ -103,8 +106,7 @@ function Simulator() {
   const sim = useMutation({
     mutationFn: (request: typeof body) => api<Preview>("/api/simulate", request),
     onSuccess: (preview, request) => {
-      sessionStorage.removeItem("selectedDecision");
-      sessionStorage.setItem("selectedSimulation", preview.simulation_id);
+      selectPreview(preview.simulation_id, preview.core?.transfer_review?.review_quantity);
       qc.setQueryData(["manager-preview"], { key: JSON.stringify(request), preview });
       selectBeds(undefined);
       setPreviewKey(JSON.stringify(request));
@@ -123,7 +125,7 @@ function Simulator() {
         sandbox_rev: preview?.sandbox_rev,
       }),
     onSuccess: (d) => {
-      sessionStorage.setItem("selectedDecision", d.id);
+      selectSavedDecision(d.id);
       qc.invalidateQueries({ queryKey: ["hdt"] });
       toast.success(`${t("scenario_decision_created")} · ${d.status}`);
       nav({ to: "/decisions" });
@@ -370,7 +372,11 @@ function Simulator() {
         >
           <ScenarioResult
             selected={selectedBeds}
-            onSelect={selectBeds}
+            onSelect={(beds) => {
+              selectBeds(beds);
+              selectPreview(r.simulation_id, beds);
+              qc.setQueryData(["manager-preview"], { key: currentKey, preview: r, beds });
+            }}
             seed={r.scenario.seed}
             review={r.core?.transfer_review}
             flow={r.core?.er_flow}
@@ -399,7 +405,17 @@ function Simulator() {
                 t("no_scenario_actions")}
             </p>
           )}
-          <button onClick={() => nav({ to: "/assistant" })}>{t("nav_assistant")}</button>
+          <button
+            onClick={() => {
+              selectPreview(
+                r.simulation_id,
+                selectedBeds ?? r.core?.transfer_review?.review_quantity,
+              );
+              nav({ to: "/assistant" });
+            }}
+          >
+            {t("nav_assistant")}
+          </button>
           <details className="space-y-4">
             <summary>{lang === "en" ? "View details" : "عرض التفاصيل"}</summary>
             <div className="surface flex flex-wrap items-center gap-3 p-4">

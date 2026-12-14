@@ -1,4 +1,5 @@
 import type { Decision, DecisionItemData, Sandbox } from "@/types/scenario";
+import { selectSavedDecision } from "@/lib/assistant-context";
 import { formatScenarioAction } from "@/lib/scenario-ui";
 import { ScenarioResult } from "@/components/hdt/scenario-result";
 import { createFileRoute } from "@tanstack/react-router";
@@ -129,7 +130,7 @@ function Decisions() {
     enabled: !!open,
   });
   const selectDecision = (id: string) => {
-    sessionStorage.setItem("selectedDecision", id);
+    selectSavedDecision(id);
     setAckId(null);
     setOpen(id);
   };

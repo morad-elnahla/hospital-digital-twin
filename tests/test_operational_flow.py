@@ -96,3 +96,27 @@ def test_arabic_preview_is_isolated_and_stale_preview_is_refused(tmp_path, clean
     p = app.simulate(req)
     with pytest.raises(ApiError, match="Run preview again"):
         app.run({**req, "seed": 3, "simulation_id": p["simulation_id"]}, manager)
+
+    # A simulator selection supersedes earlier chat scenarios, including the same date.
+    for policy in [{"unit":"WARD","value":8}, {"unit":"ER","value":4}, {"unit":"ER","approve":True}]:
+        app.set_policy(policy, manager)
+    chosen = app.simulate(req)
+    def follow(question, beds, time=stamp):
+        return app.assistant_ask({"message": question, "language":"en", "as_of":time,
+            "simulation_id": chosen["simulation_id"], "selected_beds":beds}, manager)
+    second = follow("What would we gain from this transfer?", 2)
+    assert "90.4" in second["answer"] and "509.3" in second["answer"]
+    assert "179.7" not in second["answer"] and "388.1" not in second["answer"]
+    assert second["evidence"][0]["table"] == "simulator preview"
+    zero = follow("What if we don't move any beds?", 2)
+    assert "remaining shortage 9" in zero["answer"] and "90.4" not in zero["answer"]
+    assert "remaining shortage 9" in follow("What about the shortage?", 2)["answer"]
+    assert "remaining shortage 9" in follow("What would we gain from this transfer?", 0)["answer"]
+    assert "No simulation result" in follow("What if we transfer 5 beds?", 2)["answer"]
+    assert not follow("What did we gain from this transfer?", 2, "2026-10-14T08:00:00")["evidence"]
+    with pytest.raises(ApiError):
+        follow("What would we gain from this transfer?", False)
+    app.set_policy({"unit":"WARD","value":5}, manager)
+    stale = follow("What did we gain from this transfer?", 2)
+    assert "Run the preview again" in stale["answer"] and not stale["evidence"]
+    assert not app.store.records

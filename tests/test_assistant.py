@@ -90,6 +90,17 @@ class AssistantTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(demand_scale(text), expected)
 
+    def test_zero_beds_is_a_transfer_option_not_a_percentage_change(self):
+        from hospital_agents.conversation import bed_count
+        for question in ("طب لو منقلناش أي سرير، إيه اللي هيحصل؟", "لو ما نقلناش ولا سرير؟",
+                         "من غير نقل", "بدون نقل", "What if we don't transfer any beds?",
+                         "What if we move zero beds?", "What if we transfer 0 beds?"):
+            with self.subTest(question=question):
+                self.assertEqual(bed_count(question), 0)
+                self.assertEqual(self.app.assistant.route(question, None)[0], "proposed_transfer")
+        self.assertEqual(self.app.assistant.route("لو قل الطلب ٢٠٪؟", None)[0], "what_if")
+        self.assertIsNone(bed_count("Are there no beds available in ICU?"))
+
     def test_common_questions_work_even_when_the_provider_is_offline(self):
         for message, intent in [
             ("طيب أقدر أسألك إيه؟", "help"),

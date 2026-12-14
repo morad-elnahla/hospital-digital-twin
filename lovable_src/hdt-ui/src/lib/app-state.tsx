@@ -113,6 +113,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     sessionStorage.removeItem("selectedDecision");
     sessionStorage.removeItem("selectedSimulation");
+    sessionStorage.removeItem("selectedSimulationBeds");
     setToken(null);
     setHasToken(false);
     qc.clear();
