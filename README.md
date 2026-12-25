@@ -1,12 +1,14 @@
-<div align="center">
+# Hospital Digital Twin · Capacity planning
 
-<img src="https://capsule-render.vercel.app/api?type=waving&height=220&color=0:0F766E,50:0EA5E9,100:1E3A8A&text=Hospital%20Digital%20Twin&fontColor=FFFFFF&fontSize=48&fontAlignY=38&animation=fadeIn&desc=ZAWolf%20%C2%B7%20Hospital%20operations%2C%20made%20explorable&descAlignY=58&descSize=16" alt="Hospital Digital Twin" width="100%">
+What happens when a ward borrows three beds from the emergency room? In one synthetic scenario, the ward shortage fell from **9 beds to 6** while ER waits increased. Seven agents compare capacity, staffing and scheduling before a manager reviews the trade-offs.
 
-<a href="#-features"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=24&duration=3000&pause=800&color=0EA5E9&center=true&vCenter=true&width=620&lines=%F0%9F%8F%A5+Hospital+Digital+Twin;Observe+%E2%86%92+Analyze+%E2%86%92+Simulate+%E2%86%92+Decide;English+%2B+%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9;Safe+%C2%B7+Auditable+%C2%B7+Transparent" alt="Typing animation"></a>
+**[Explore bilingual policy search](https://morad-elnahla.github.io/#hospital)** · [Case study](https://github.com/morad-elnahla/morad-elnahla/blob/main/PROJECTS.md#hospital-digital-twin) · [Evaluation notes](docs/RAG_EVAL.md) · [Portfolio](https://morad-elnahla.github.io/)
 
-**Observe → Analyze → Simulate → Decide**
+> [!WARNING]
+> **Synthetic-data engineering prototype.** This is not a live hospital system and not a clinically validated decision aid. Never use its outputs for patient care or real operational decisions.
 
-Explore operational hospital data, run transparent what-if scenarios, and route every decision through an auditable, role-enforced workflow — in **English** or **العربية**.
+<details>
+<summary>System overview and verification</summary>
 
 <p>
   <img src="https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white" alt="Python 3.13">
@@ -28,12 +30,8 @@ Explore operational hospital data, run transparent what-if scenarios, and route 
   </tr>
 </table>
 
-[🚀 Quick start](#-quick-start) · [✨ Features](#-features) · [🧭 Architecture](#-architecture) · [👥 Roles](#-roles--permissions) · [🧪 Testing](#-testing) · [📚 Project guide](#-project-guide) · [⚠️ Limits](#️-verification--limits)
+</details>
 
-> [!WARNING]
-> **Synthetic-data engineering prototype.** This is not a live hospital system and not a clinically validated decision aid. Never use its outputs for patient care or real operational decisions.
-
-</div>
 
 ---
 
