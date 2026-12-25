@@ -2,7 +2,7 @@
 
 What happens when a ward borrows three beds from the emergency room? In one synthetic scenario, the ward shortage fell from **9 beds to 6** while ER waits increased. Seven agents compare capacity, staffing and scheduling before a manager reviews the trade-offs.
 
-**[Explore bilingual policy search](https://morad-elnahla.github.io/#hospital)** · [Case study](https://github.com/morad-elnahla/morad-elnahla/blob/main/PROJECTS.md#hospital-digital-twin) · [Evaluation notes](docs/RAG_EVAL.md) · [Portfolio](https://morad-elnahla.github.io/)
+**[Bed allocation logic](hospital_agents/bed_flow.py#L210-L247)** · [20 recorded search results](docs/rag_eval_results.json) · [Evaluation notes](docs/RAG_EVAL.md) · [Case study](https://github.com/morad-elnahla/morad-elnahla/blob/main/PROJECTS.md#hospital-digital-twin)
 
 > [!WARNING]
 > **Synthetic-data engineering prototype.** This is not a live hospital system and not a clinically validated decision aid. Never use its outputs for patient care or real operational decisions.
@@ -332,7 +332,7 @@ English + العربية · Synthetic data only
 
 <sub>Made with ❤️ by ZAWolf</sub>
 
-<img src="https://capsule-render.vercel.app/api?type=waving&height=120&section=footer&color=0:1E3A8A,50:0EA5E9,100:0F766E" width="100%">
+
 
 </div>
 
